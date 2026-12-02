@@ -1,8 +1,89 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import {
+  experimental_execHostFile,
+  experimental_spawnHostProcess,
+} from "@get-bb/plugin-sdk/process";
 
 const dashboard = "http://127.0.0.1:8765";
+const dashboardPort = 8765;
+
+const dir = dirname(fileURLToPath(import.meta.url));
+const pluginDir = existsSync(join(dir, "package.json")) ? dir : join(dir, "..");
+const dashboardScript = join(pluginDir, "dashboard.py");
+
+let starting: Promise<void> | null = null;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function isDashboardUp() {
+  try {
+    const response = await fetch(dashboard + "/api/limits", {
+      method: "GET",
+      signal: AbortSignal.timeout(2_000),
+    });
+    response.body?.cancel();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitUntilUp(deadlineMs: number) {
+  const deadline = Date.now() + deadlineMs;
+  while (Date.now() < deadline) {
+    if (await isDashboardUp()) return true;
+    await sleep(250);
+  }
+  return await isDashboardUp();
+}
+
+async function findPython(): Promise<string> {
+  try {
+    const { stdout } = await experimental_execHostFile(
+      "which",
+      ["python3"],
+      { encoding: "utf8", timeout: 5_000 },
+    );
+    const found = stdout.trim();
+    if (found) return found;
+  } catch {
+    // fall through to default name
+  }
+  return "python3";
+}
+
+async function startDashboard(): Promise<void> {
+  const python = await findPython();
+  const child = experimental_spawnHostProcess(python, [
+    dashboardScript,
+    "--port",
+    String(dashboardPort),
+  ], {
+    cwd: pluginDir,
+    stdio: ["ignore", "ignore", "ignore"],
+    detached: true,
+  });
+  child.on("error", () => {});
+  child.unref();
+  await waitUntilUp(10_000);
+}
+
+async function ensureDashboard() {
+  if (await isDashboardUp()) return;
+  if (!existsSync(dashboardScript)) return;
+  starting ??= startDashboard().finally(() => {
+    starting = null;
+  });
+  await starting;
+}
 
 async function forward(path: string, options?: RequestInit) {
+  await ensureDashboard();
   const response = await fetch(dashboard + path, {
     ...options,
     redirect: "error",
