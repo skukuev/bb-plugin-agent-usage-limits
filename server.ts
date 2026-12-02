@@ -22,7 +22,7 @@ function sleep(ms: number) {
 
 async function isDashboardUp() {
   try {
-    const response = await fetch(dashboard + "/api/limits", {
+    const response = await fetch(dashboard + "/api/health", {
       method: "GET",
       signal: AbortSignal.timeout(2_000),
     });

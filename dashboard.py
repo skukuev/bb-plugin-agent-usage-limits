@@ -19,12 +19,20 @@ from urllib.request import Request, urlopen
 from uuid import UUID
 
 
+def _augmented_env():
+    """BB may spawn us with a sanitized PATH that misses user CLI install dirs."""
+    env = dict(os.environ)
+    extra = [str(Path.home() / ".npm-global" / "bin"), str(Path.home() / ".local" / "bin")]
+    env["PATH"] = os.pathsep.join(extra + [env.get("PATH", "")])
+    return env
+
+
 def _child_env():
     """Child CLIs call external APIs; strip this host's proxy config, which blocks them."""
-    env = {key: value for key, value in os.environ.items()
-           if key.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
-    for key in ("NO_PROXY", "no_proxy"):
-        env.pop(key, None)
+    env = _augmented_env()
+    for key in list(env):
+        if key.lower() in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+            del env[key]
     return env
 
 
@@ -144,7 +152,7 @@ def read_codex_limits():
 def kimi_server():
     command = ["kimi", "web", "--port", "0", "--json"]
     with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          text=True) as process, selectors.DefaultSelector() as selector:
+                          text=True, env=_augmented_env()) as process, selectors.DefaultSelector() as selector:
         try:
             selector.register(process.stdout, selectors.EVENT_READ)
             if not selector.select(20):
@@ -334,6 +342,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/api/health":
+            self.send_json(HTTPStatus.OK, {"status": "ok"})
+            return
         if path == "/api/limits":
             self.send_json(HTTPStatus.OK, read_all_limits())
             return
