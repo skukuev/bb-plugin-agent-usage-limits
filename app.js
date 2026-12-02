@@ -1,7 +1,5 @@
 const statusLine = document.querySelector('#status');
 const refreshButton = document.querySelector('#refresh');
-const limitsPanel = document.querySelector('#limits');
-const accountPanel = document.querySelector('#account');
 const resetsPanel = document.querySelector('#resets');
 const resetButton = document.querySelector('#consume-reset');
 const resetResult = document.querySelector('#reset-result');
@@ -66,45 +64,102 @@ function followBbTheme() {
   start();
 }
 
-function windowLabel({ durationMins, name }) {
+function windowLabel({ durationMins, label, name }) {
+  if (label) return label;
   if (!durationMins) return name === 'primary' ? 'Основное окно' : 'Дополнительное окно';
   if (durationMins % 1440 === 0) return `Окно · ${durationMins / 1440} дн.`;
   if (durationMins % 60 === 0) return `Окно · ${durationMins / 60} ч`;
   return `Окно · ${durationMins} мин`;
 }
 
-function render(limits) {
+function resetDate(value) {
+  if (!value) return null;
+  const date = new Date(typeof value === 'number' ? value * 1000 : value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function render(limits, providerId) {
+  const limitsPanel = document.querySelector(`#${providerId}-limits`);
   const buckets = limits.map((bucket) => {
     const section = document.querySelector('#bucket').content.firstElementChild.cloneNode(true);
-    section.querySelector('h2').textContent = bucket.name;
+    section.querySelector('h3').textContent = bucket.name;
+    section.querySelector('h3').hidden = limits.length === 1;
     for (const window of bucket.windows) {
       const card = document.querySelector('#window').content.firstElementChild.cloneNode(true);
       const label = windowLabel(window);
       const remaining = Math.max(0, Math.min(100, 100 - window.usedPercent));
-      card.querySelector('h3').textContent = label;
+      const resetsAt = resetDate(window.resetsAt);
+      card.querySelector('h4').textContent = label;
       card.querySelector('strong').textContent = percent.format(remaining / 100);
       card.querySelector('meter').value = remaining;
       card.querySelector('meter').setAttribute('aria-label', `Остаток · ${label}`);
       card.querySelector('.used').textContent = `Использовано ${percent.format(window.usedPercent / 100)}`;
-      card.querySelector('.reset').textContent = window.resetsAt
-        ? `Сброс ${resetTime.format(window.resetsAt * 1000)}`
+      card.querySelector('.reset').textContent = resetsAt
+        ? `Сброс ${resetTime.format(resetsAt)}`
         : 'Время сброса неизвестно';
+      if (Number.isFinite(window.codeUsedPercent)) {
+        const breakdown = card.querySelector('.breakdown');
+        breakdown.textContent = `В том числе Kimi Code: использовано ${percent.format(window.codeUsedPercent / 100)}`;
+        breakdown.hidden = false;
+      }
       section.querySelector('.windows').append(card);
     }
     return section;
   });
   limitsPanel.replaceChildren(...buckets);
+  if (limits.length === 0) {
+    limitsPanel.textContent = providerId === 'kimi'
+      ? 'Kimi Code не вернул данные по окнам лимитов.'
+      : 'Codex не вернул данные по окнам лимитов.';
+  }
 }
 
-function renderAccount(account) {
-  document.querySelector('#account-type').textContent = ({
-    chatgpt: 'ChatGPT',
-    apiKey: 'Ключ API',
-    amazonBedrock: 'Amazon Bedrock',
-    gcp: 'Google Cloud',
-  })[account?.type] ?? 'Недоступен';
-  document.querySelector('#account-email').textContent = account?.email || 'Недоступна';
-  accountPanel.hidden = false;
+function renderAccount(provider) {
+  const panel = document.querySelector(`#provider-${provider.id} .account`);
+  const list = panel.querySelector('dl');
+  const errorLine = panel.querySelector('.account-error');
+  const account = provider.account || {};
+  let fields;
+
+  if (provider.id === 'codex') {
+    fields = [
+      ['Способ входа', ({
+        chatgpt: 'ChatGPT',
+        apiKey: 'Ключ API',
+        amazonBedrock: 'Amazon Bedrock',
+        gcp: 'Google Cloud',
+      })[account.type] ?? 'Недоступен'],
+      ['Почта для входа', account.email || 'Недоступна'],
+    ];
+  } else {
+    fields = [
+      ['Имя', account.name],
+      ['Логин', account.login],
+      ['Почта', account.email],
+      ['Тариф', account.plan],
+      ['Статус', account.status],
+      ['Регион', account.region],
+      ['Телефон', account.phone],
+      ['ID пользователя', account.userId],
+      ['О себе', account.bio],
+      ['Зарегистрирована', resetDate(account.createdAt) ? dateTime.format(resetDate(account.createdAt)) : null],
+      ['Последний вход', resetDate(account.lastLoginAt) ? dateTime.format(resetDate(account.lastLoginAt)) : null],
+    ];
+  }
+
+  const items = fields.filter(([, value]) => value).map(([label, value]) => {
+    const row = document.createElement('div');
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    row.append(term, description);
+    return row;
+  });
+  list.replaceChildren(...items);
+  errorLine.textContent = provider.accountError || '';
+  errorLine.hidden = !provider.accountError;
+  panel.hidden = items.length === 0 && !provider.accountError;
 }
 
 function renderResets(resets) {
@@ -115,12 +170,38 @@ function renderResets(resets) {
   const list = document.querySelector('#reset-credits');
   const items = (resets?.credits ?? []).map(({ expiresAt }) => {
     const item = document.createElement('li');
-    item.textContent = expiresAt ? `Действует до ${resetTime.format(expiresAt * 1000)}` : 'Срок действия не указан';
+    const date = resetDate(expiresAt);
+    item.textContent = date ? `Действует до ${resetTime.format(date)}` : 'Срок действия не указан';
     return item;
   });
   list.replaceChildren(...items);
   list.hidden = items.length === 0;
   resetsPanel.hidden = false;
+}
+
+function renderProvider(provider) {
+  const section = document.querySelector(`#provider-${provider.id}`);
+  const errorLine = section.querySelector('.provider-error');
+  errorLine.textContent = provider.error || '';
+  errorLine.hidden = !provider.error;
+
+  if (provider.error) {
+    document.querySelector(`#${provider.id}-limits`).replaceChildren();
+    section.querySelector('.account').hidden = true;
+    if (provider.id === 'codex') {
+      availableResets = 0;
+      snapshotReady = false;
+      resetsPanel.hidden = true;
+    }
+    return;
+  }
+
+  render(provider.limits, provider.id);
+  renderAccount(provider);
+  if (provider.id === 'codex') {
+    renderResets(provider.resets);
+    snapshotReady = true;
+  }
 }
 
 function setBusy(busy) {
@@ -135,17 +216,17 @@ async function refresh() {
   setBusy(true);
   snapshotReady = false;
   try {
-    const response = await fetch('./api/limits', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+    const response = await fetch('./api/limits', { cache: 'no-store', signal: AbortSignal.timeout(60000) });
     const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error || 'Сервис временно недоступен.');
-    render(data.limits);
-    if (data.limits.length === 0) limitsPanel.textContent = 'Codex не вернул данные по окнам лимитов.';
-    renderAccount(data.account);
-    renderResets(data.resets);
+    if (!response.ok || data.error || !Array.isArray(data.providers)) {
+      throw new Error(data.error || 'Сервис временно недоступен.');
+    }
+    for (const provider of data.providers) renderProvider(provider);
     updatedAt = new Date(data.updatedAt);
-    snapshotReady = true;
-    statusLine.classList.remove('error');
+    const failed = data.providers.filter((provider) => provider.error);
+    statusLine.classList.toggle('error', failed.length === data.providers.length);
     statusLine.textContent = `Обновлено ${dateTime.format(updatedAt)}`;
+    if (failed.length > 0) statusLine.textContent += ` Недоступны: ${failed.map((provider) => provider.name).join(', ')}.`;
   } catch (error) {
     statusLine.classList.add('error');
     const message = error.name === 'TimeoutError' ? 'Сервис не ответил вовремя.'

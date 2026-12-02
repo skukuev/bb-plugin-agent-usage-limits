@@ -1,14 +1,14 @@
 {
-  "name": "bb-plugin-codex-limits",
-  "version": "0.1.1",
+  "name": "bb-plugin-provider-limits",
+  "version": "1.1.0",
   "type": "module",
   "engines": {
     "bb": ">=0.50",
     "bbPluginSdk": ">=0.6.157"
   },
   "bb": {
-    "name": "Лимиты Codex",
-    "description": "Дашборд лимитов Codex в панели навигации BB.",
+    "name": "Лимиты провайдеров",
+    "description": "Дашборд лимитов Codex и Kimi Code в панели навигации BB.",
     "branding": {
       "icon": "ChartColumn"
     },

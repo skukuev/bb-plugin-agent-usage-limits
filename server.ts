@@ -6,7 +6,7 @@ async function forward(path: string, options?: RequestInit) {
   const response = await fetch(dashboard + path, {
     ...options,
     redirect: "error",
-    signal: AbortSignal.timeout(18_000),
+    signal: AbortSignal.timeout(55_000),
   });
   return new Response(response.body, {
     status: response.status,

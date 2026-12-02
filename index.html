@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Лимиты Codex</title>
+  <title>Лимиты провайдеров</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./app.js" defer></script>
 </head>
@@ -11,47 +11,68 @@
   <main>
     <header>
       <div>
-        <h1>Лимиты Codex</h1>
-        <p>Подключённая учётная запись ChatGPT</p>
+        <h1>Лимиты провайдеров</h1>
+        <p>Подключённые учётные записи Codex и Kimi Code</p>
       </div>
       <button id="refresh" type="button">Обновить</button>
     </header>
     <p id="status" role="status">Получаем лимиты…</p>
-    <section id="account" class="window account" aria-labelledby="account-title" hidden>
-      <h2 id="account-title">Учётная запись Codex</h2>
-      <dl>
-        <div><dt>Способ входа</dt><dd id="account-type"></dd></div>
-        <div><dt>Почта для входа</dt><dd id="account-email"></dd></div>
-      </dl>
-    </section>
-    <div id="limits"></div>
-    <section id="resets" class="window resets" aria-labelledby="resets-title" hidden>
-      <div class="section-header">
-        <div>
-          <h2 id="resets-title">Досрочные сбросы</h2>
-          <p id="reset-count"></p>
-        </div>
-        <button id="consume-reset" type="button" hidden>Использовать сброс</button>
+
+    <section id="provider-codex" class="provider" aria-labelledby="codex-title">
+      <div class="provider-header">
+        <h2 id="codex-title">Codex</h2>
+        <p>Учётная запись ChatGPT</p>
       </div>
-      <ul id="reset-credits" hidden></ul>
-      <p id="reset-result" role="status" hidden></p>
+      <p class="provider-error" role="status" hidden></p>
+      <section class="window account" aria-label="Учётная запись Codex" hidden>
+        <h3>Учётная запись Codex</h3>
+        <dl></dl>
+        <p class="account-error" role="status" hidden></p>
+      </section>
+      <div id="codex-limits" class="limits"></div>
+      <section id="resets" class="window resets" aria-labelledby="resets-title" hidden>
+        <div class="section-header">
+          <div>
+            <h3 id="resets-title">Досрочные сбросы</h3>
+            <p id="reset-count"></p>
+          </div>
+          <button id="consume-reset" type="button" hidden>Использовать сброс</button>
+        </div>
+        <ul id="reset-credits" hidden></ul>
+        <p id="reset-result" role="status" hidden></p>
+      </section>
+    </section>
+
+    <section id="provider-kimi" class="provider" aria-labelledby="kimi-title">
+      <div class="provider-header">
+        <h2 id="kimi-title">Kimi Code</h2>
+        <p>Учётная запись Kimi</p>
+      </div>
+      <p class="provider-error" role="status" hidden></p>
+      <section class="window account" aria-label="Учётная запись Kimi Code" hidden>
+        <h3>Учётная запись Kimi Code</h3>
+        <dl></dl>
+        <p class="account-error" role="status" hidden></p>
+      </section>
+      <div id="kimi-limits" class="limits"></div>
     </section>
   </main>
   <template id="bucket">
     <section class="bucket">
-      <h2></h2>
+      <h3></h3>
       <div class="windows"></div>
     </section>
   </template>
   <template id="window">
     <article class="window">
-      <h3></h3>
+      <h4></h4>
       <p class="remaining"><strong></strong> <span>доступно</span></p>
       <meter min="0" max="100" low="15" high="40" optimum="100"></meter>
       <div class="details">
         <p class="used"></p>
         <p class="reset"></p>
       </div>
+      <p class="breakdown" hidden></p>
     </article>
   </template>
 </body>

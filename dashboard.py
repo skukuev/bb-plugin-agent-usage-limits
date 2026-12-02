@@ -1,17 +1,21 @@
-"""Serve the signed-in Codex account's quota windows on the local BB host."""
+"""Serve the signed-in Codex and Kimi Code quota windows on the local BB host."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 from pathlib import Path
 import selectors
 import subprocess
 from time import monotonic
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 from uuid import UUID
 
 
@@ -63,7 +67,7 @@ def codex_session():
 
         try:
             send({"id": 0, "method": "initialize", "params": {
-                "clientInfo": {"name": "bb_codex_limits", "version": "1.0"},
+                "clientInfo": {"name": "bb_provider_limits", "version": "1.0"},
                 "capabilities": {"experimentalApi": True},
             }})
             receive(0)
@@ -121,6 +125,144 @@ def read_codex_limits():
     }
 
 
+@contextmanager
+def kimi_server():
+    command = ["kimi", "web", "--port", "0", "--json"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True) as process, selectors.DefaultSelector() as selector:
+        try:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            if not selector.select(20):
+                raise RuntimeError("Kimi Code не запустил локальный сервер за 20 секунд.")
+            line = process.stdout.readline()
+            if not line:
+                raise RuntimeError("Kimi Code завершился до запуска локального сервера.")
+            ready = json.loads(line)
+            origin = ready["origin"]
+            token = ready["token"]
+            parsed = urlsplit(origin)
+            if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1")
+                    or not isinstance(token, str) or not token):
+                raise RuntimeError("Kimi Code вернул некорректные параметры локального сервера.")
+            yield origin, token
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def kimi_request(origin, token, path):
+    request = Request(origin + path, headers={
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+    })
+    with urlopen(request, timeout=15) as response:
+        return json.load(response)
+
+
+def kimi_result(envelope, failure_message):
+    if envelope.get("code") != 0:
+        raise RuntimeError("Локальный сервер Kimi Code не подтвердил запрос.")
+    result = envelope.get("data") or {}
+    if result.get("kind") != "ok":
+        message = str(result.get("message", "")).lower()
+        if any(word in message for word in ("token", "auth", "login", "401")):
+            raise RuntimeError("Вход в Kimi Code недоступен. Выполните вход командой kimi login.")
+        raise RuntimeError(failure_message)
+    return result
+
+
+def read_kimi_account(result):
+    profile = result.get("userInfo")
+    if not isinstance(profile, dict):
+        raise ValueError("Invalid Kimi profile")
+
+    def text_field(key):
+        value = profile.get(key)
+        return value if isinstance(value, str) and value else None
+
+    account = {
+        "name": text_field("nickname"),
+        "login": text_field("username"),
+        "email": text_field("email"),
+        "plan": text_field("userLevelName"),
+        "userId": text_field("userId"),
+        "region": {"REGION_OVERSEA": "Международный"}.get(text_field("region"), text_field("region")),
+        "status": {"USER_STATUS_NORMAL": "Активна"}.get(text_field("status"), text_field("status")),
+        "bio": text_field("bio"),
+        "createdAt": text_field("createdTime"),
+        "lastLoginAt": text_field("lastLoginTime"),
+    }
+    phone = profile.get("phone")
+    if isinstance(phone, dict):
+        account["phone"] = "".join(part for part in (phone.get("countryCode"), phone.get("number"))
+                                   if isinstance(part, str)) or None
+    return {key: value for key, value in account.items() if value is not None}
+
+
+def read_kimi_limits():
+    try:
+        with kimi_server() as (origin, token):
+            usage_envelope = kimi_request(origin, token, "/api/v1/oauth/usage")
+            account = None
+            account_error = None
+            try:
+                profile_envelope = kimi_request(origin, token, "/api/v1/oauth/userinfo")
+                account = read_kimi_account(kimi_result(
+                    profile_envelope, "Kimi Code не смог получить данные учётной записи."))
+            except RuntimeError as error:
+                account_error = str(error)
+            except HTTPError as error:
+                account_error = ("Вход в Kimi Code недоступен. Выполните вход командой kimi login."
+                                 if error.code in (401, 403)
+                                 else "Локальный сервер Kimi Code вернул ошибку при чтении учётной записи.")
+            except (OSError, ValueError, TypeError, KeyError):
+                account_error = "Не удалось получить данные учётной записи от Kimi Code."
+    except HTTPError as error:
+        if error.code in (401, 403):
+            raise RuntimeError("Вход в Kimi Code недоступен. Выполните вход командой kimi login.") from None
+        raise RuntimeError("Локальный сервер Kimi Code вернул ошибку при чтении лимитов.") from None
+
+    result = kimi_result(usage_envelope, "Kimi Code не смог получить данные о лимитах.")
+    usages = (result.get("quota") or {}).get("usages") or {}
+    windows = []
+    month_window = None
+    for key, label in (("limit5h", "Окно · 5 ч"), ("limit7d", "Окно · 7 дн."),
+                       ("monthTotal", "Месячный лимит")):
+        entry = usages.get(key)
+        if not isinstance(entry, dict) or entry.get("usedRatio") is None:
+            continue
+        ratio = float(entry["usedRatio"])
+        if not math.isfinite(ratio):
+            raise ValueError("Invalid Kimi usage ratio")
+        window = {
+            "label": label,
+            "usedPercent": max(0, min(100, ratio * 100)),
+            "resetsAt": entry.get("resetAt") if isinstance(entry.get("resetAt"), str) else None,
+        }
+        windows.append(window)
+        if key == "monthTotal":
+            month_window = window
+
+    month_code = usages.get("monthCode")
+    if month_window is not None and isinstance(month_code, dict) and month_code.get("usedRatio") is not None:
+        code_ratio = float(month_code["usedRatio"])
+        if not math.isfinite(code_ratio):
+            raise ValueError("Invalid Kimi Code usage ratio")
+        month_window["codeUsedPercent"] = max(0, min(100, code_ratio * 100))
+
+    return {
+        "updatedAt": datetime.now(timezone.utc).isoformat(),
+        "limits": ([{"id": "kimi", "name": "Kimi Code", "windows": windows}] if windows else []),
+        "account": account,
+        "accountError": account_error,
+    }
+
+
 def consume_reset(key):
     with codex_session() as call:
         result = call("account/rateLimitResetCredit/consume", {"idempotencyKey": key})
@@ -128,6 +270,28 @@ def consume_reset(key):
     if outcome not in ("reset", "alreadyRedeemed", "nothingToReset", "noCredit"):
         raise RuntimeError("Codex не подтвердил результат сброса.")
     return {"outcome": outcome}
+
+
+def read_all_limits():
+    providers = (
+        ("codex", "Codex", read_codex_limits),
+        ("kimi", "Kimi Code", read_kimi_limits),
+    )
+
+    def read_provider(provider):
+        provider_id, name, reader = provider
+        try:
+            snapshot = reader()
+            return {"id": provider_id, "name": name, **snapshot, "error": None}
+        except RuntimeError as error:
+            return {"id": provider_id, "name": name, "error": str(error)}
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+            return {"id": provider_id, "name": name,
+                    "error": f"Не удалось получить данные от {name}."}
+
+    with ThreadPoolExecutor(max_workers=len(providers)) as executor:
+        snapshots = list(executor.map(read_provider, providers))
+    return {"updatedAt": datetime.now(timezone.utc).isoformat(), "providers": snapshots}
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -149,16 +313,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/api/limits":
-            status = HTTPStatus.OK
-            try:
-                snapshot = {**read_codex_limits(), "error": None}
-            except RuntimeError as error:
-                snapshot = {"error": str(error)}
-                status = HTTPStatus.BAD_GATEWAY
-            except (OSError, ValueError, TypeError, KeyError):
-                snapshot = {"error": "Не удалось получить данные от Codex App Server."}
-                status = HTTPStatus.BAD_GATEWAY
-            self.send_json(status, snapshot)
+            self.send_json(HTTPStatus.OK, read_all_limits())
             return
         asset = self.server.assets.get(path)
         if asset:
@@ -211,15 +366,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--check", action="store_true", help="Read quota once and exit")
+    parser.add_argument("--check", action="store_true", help="Read quotas once and exit")
     args = parser.parse_args()
     if args.check:
-        try:
-            snapshot = read_codex_limits()
-            print(json.dumps({key: snapshot[key] for key in ("updatedAt", "limits")},
-                             ensure_ascii=False, indent=2))
-        except (RuntimeError, OSError, ValueError, TypeError, KeyError) as error:
-            parser.exit(1, f"{error}\n")
+        snapshot = read_all_limits()
+        printable = {
+            "updatedAt": snapshot["updatedAt"],
+            "providers": [
+                {key: provider[key] for key in ("id", "updatedAt", "limits", "error") if key in provider}
+                for provider in snapshot["providers"]
+            ],
+        }
+        print(json.dumps(printable, ensure_ascii=False, indent=2))
+        if any(provider["error"] for provider in snapshot["providers"]):
+            raise SystemExit(1)
         return
 
     directory = Path(__file__).resolve().parent
@@ -229,7 +389,7 @@ def main():
             "/style.css": ("text/css; charset=utf-8", (directory / "style.css").read_bytes()),
             "/app.js": ("text/javascript; charset=utf-8", (directory / "app.js").read_bytes()),
         }
-        print(f"Codex dashboard listening on http://127.0.0.1:{server.server_port}", flush=True)
+        print(f"Provider limits dashboard listening on http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

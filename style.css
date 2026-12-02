@@ -20,7 +20,7 @@
 body { margin: 0; }
 main { width: min(57rem, 100% - 2.5rem); margin: clamp(2.5rem, 8vw, 6rem) auto; }
 header, .section-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.25rem; flex-wrap: wrap; }
-h1, h2, h3, p { margin: 0; }
+h1, h2, h3, h4, p { margin: 0; }
 h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; letter-spacing: -.035em; }
 header p { color: var(--secondary); margin-top: .75rem; }
 button {
@@ -44,9 +44,14 @@ button:disabled { opacity: .58; cursor: wait; }
   font-size: .9rem;
   min-height: 3.25rem;
 }
-#status.error { color: var(--accent-text); }
+#status.error, .provider-error, .account-error, #reset-result.error { color: var(--accent-text); }
+.provider + .provider { border-top: 1px solid var(--border); margin-top: 2rem; padding-top: 2rem; }
+.provider-header { margin-bottom: 1rem; }
+.provider-header h2 { font-size: 1.3rem; }
+.provider-header p { color: var(--secondary); font-size: .9rem; margin-top: .3rem; }
+.provider-error { margin-bottom: 1rem; }
 .bucket + .bucket { margin-top: 1.75rem; }
-h2 { font-size: 1.05rem; margin-bottom: .65rem; }
+h3 { font-size: 1.05rem; margin-bottom: .65rem; }
 .windows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .85rem; }
 .window { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.3rem; }
 .account { margin-bottom: 1.25rem; }
@@ -54,11 +59,11 @@ h2 { font-size: 1.05rem; margin-bottom: .65rem; }
 .account dl > div { min-width: 0; }
 .account dt, #reset-count, #reset-credits { color: var(--secondary); font-size: .9rem; }
 .account dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+.account-error { font-size: .9rem; margin-top: .75rem; }
 .resets { margin-top: 1.25rem; }
 #reset-credits { margin: .65rem 0 0; padding-inline-start: 1.3rem; }
 #reset-result { margin-top: .75rem; }
-#reset-result.error { color: var(--accent-text); }
-h3 { font-size: .95rem; font-weight: 650; color: var(--secondary); }
+h4 { font-size: .95rem; font-weight: 650; color: var(--secondary); }
 .remaining { margin-block: .8rem; color: var(--secondary); }
 .remaining strong { color: var(--accent-text); font-size: 2.45rem; line-height: 1; font-variant-numeric: tabular-nums; }
 meter {
@@ -76,3 +81,4 @@ meter::-webkit-meter-suboptimum-value,
 meter::-webkit-meter-even-less-good-value { background: var(--accent); }
 meter::-moz-meter-bar { background: var(--accent); border-radius: .25rem; }
 .details { margin-top: .75rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .35rem .7rem; color: var(--secondary); font-size: .875rem; }
+.breakdown { color: var(--secondary); font-size: .875rem; margin-top: .65rem; }
