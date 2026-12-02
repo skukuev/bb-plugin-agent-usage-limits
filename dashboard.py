@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import selectors
 import subprocess
+import threading
 from time import monotonic
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -307,21 +308,46 @@ def read_all_limits():
         ("codex", "Codex", read_codex_limits),
         ("kimi", "Kimi Code", read_kimi_limits),
     )
+    settings = read_settings()
 
     def read_provider(provider):
         provider_id, name, reader = provider
+        if not settings.get(provider_id, True):
+            return {"id": provider_id, "name": name, "enabled": False}
         try:
             snapshot = reader()
-            return {"id": provider_id, "name": name, **snapshot, "error": None}
+            return {"id": provider_id, "name": name, "enabled": True, **snapshot, "error": None}
         except RuntimeError as error:
-            return {"id": provider_id, "name": name, "error": str(error)}
+            return {"id": provider_id, "name": name, "enabled": True, "error": str(error)}
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-            return {"id": provider_id, "name": name,
+            return {"id": provider_id, "name": name, "enabled": True,
                     "error": f"Не удалось получить данные от {name}."}
 
     with ThreadPoolExecutor(max_workers=len(providers)) as executor:
         snapshots = list(executor.map(read_provider, providers))
     return {"updatedAt": datetime.now(timezone.utc).isoformat(), "providers": snapshots}
+
+
+SETTINGS_FILE = Path(__file__).resolve().parent / "provider-settings.json"
+SETTINGS_LOCK = threading.Lock()
+PROVIDER_IDS = ("codex", "kimi")
+
+
+def read_settings():
+    try:
+        saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    if not isinstance(saved, dict):
+        saved = {}
+    return {provider_id: saved.get(provider_id) is not False for provider_id in PROVIDER_IDS}
+
+
+def write_settings(settings):
+    with SETTINGS_LOCK:
+        temporary = SETTINGS_FILE.with_suffix(".tmp")
+        temporary.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary.replace(SETTINGS_FILE)
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -359,14 +385,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
                        json.dumps(data, ensure_ascii=False).encode())
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/api/reset":
-            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Действие не найдено."})
-            return
+        path = urlsplit(self.path).path
         # A browser cannot send this custom header cross-origin without a
         # successful CORS preflight. The BB proxy enforces the same boundary.
         if (self.headers.get("Sec-Fetch-Site") not in (None, "same-origin")
-                or self.headers.get_content_type() != "application/json"
-                or not self.headers.get("X-Codex-Reset-Id")):
+                or self.headers.get_content_type() != "application/json"):
+            self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте дашборд для выполнения этого действия."})
+            return
+        if path == "/api/providers":
+            self.toggle_provider()
+            return
+        if path != "/api/reset":
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Действие не найдено."})
+            return
+        if not self.headers.get("X-Codex-Reset-Id"):
             self.send_json(HTTPStatus.FORBIDDEN, {"error": "Откройте дашборд для сброса лимита."})
             return
         key = self.headers["X-Codex-Reset-Id"]
@@ -385,6 +417,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
             })
         else:
             self.send_json(HTTPStatus.OK, result)
+
+    def toggle_provider(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 < length <= 4096:
+                raise ValueError
+            payload = json.loads(self.rfile.read(length))
+            provider_id = payload["id"]
+            enabled = payload["enabled"]
+            if provider_id not in PROVIDER_IDS or not isinstance(enabled, bool):
+                raise ValueError
+        except (ValueError, TypeError, KeyError):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Некорректный запрос переключения адаптера."})
+            return
+        settings = read_settings()
+        settings[provider_id] = enabled
+        try:
+            write_settings(settings)
+        except OSError:
+            self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR,
+                           {"error": "Не удалось сохранить настройки адаптеров."})
+            return
+        self.send_json(HTTPStatus.OK, {"providers": settings})
 
     def do_HEAD(self):
         if urlsplit(self.path).path == "/api/limits":
@@ -406,12 +461,12 @@ def main():
         printable = {
             "updatedAt": snapshot["updatedAt"],
             "providers": [
-                {key: provider[key] for key in ("id", "updatedAt", "limits", "error") if key in provider}
+                {key: provider[key] for key in ("id", "enabled", "updatedAt", "limits", "error") if key in provider}
                 for provider in snapshot["providers"]
             ],
         }
         print(json.dumps(printable, ensure_ascii=False, indent=2))
-        if any(provider["error"] for provider in snapshot["providers"]):
+        if any(provider.get("error") for provider in snapshot["providers"]):
             raise SystemExit(1)
         return
 

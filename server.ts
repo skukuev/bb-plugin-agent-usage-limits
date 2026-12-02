@@ -129,6 +129,30 @@ export default function activate(bb: BbPluginApi) {
     });
   }
 
+  bb.http.route("POST", "/api/providers", async (context) => {
+    const fetchSite = context.req.header("Sec-Fetch-Site");
+    if (fetchSite && fetchSite !== "same-origin") {
+      return jsonError(403, "Откройте дашборд для переключения адаптеров.");
+    }
+    let body: string;
+    try {
+      body = await context.req.text();
+      const payload = JSON.parse(body);
+      if (typeof payload !== "object" || payload === null) throw new Error();
+    } catch {
+      return jsonError(400, "Некорректный запрос переключения адаптера.");
+    }
+    try {
+      return await forward("/api/providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+    } catch {
+      return jsonError(503, "Сервер дашборда недоступен. Повторите переключение адаптера.");
+    }
+  });
+
   bb.http.route("POST", "/api/reset", async (context) => {
     const key = context.req.header("X-Codex-Reset-Id");
     const fetchSite = context.req.header("Sec-Fetch-Site");

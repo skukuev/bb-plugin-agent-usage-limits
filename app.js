@@ -181,7 +181,28 @@ function renderResets(resets) {
 
 function renderProvider(provider) {
   const section = document.querySelector(`#provider-${provider.id}`);
+  const toggle = document.querySelector(`#toggle-${provider.id}`);
+  toggle.checked = provider.enabled !== false;
+  toggle.closest('.switch').querySelector('.switch-label').textContent =
+    toggle.checked ? 'Адаптер включён' : 'Адаптер отключён';
   const errorLine = section.querySelector('.provider-error');
+
+  if (provider.enabled === false) {
+    errorLine.textContent = '';
+    errorLine.hidden = true;
+    const note = document.createElement('p');
+    note.className = 'provider-disabled';
+    note.textContent = 'Адаптер отключён. Запросы к провайдеру не выполняются.';
+    document.querySelector(`#${provider.id}-limits`).replaceChildren(note);
+    section.querySelector('.account').hidden = true;
+    if (provider.id === 'codex') {
+      availableResets = 0;
+      snapshotReady = false;
+      resetsPanel.hidden = true;
+    }
+    return;
+  }
+
   errorLine.textContent = provider.error || '';
   errorLine.hidden = !provider.error;
 
@@ -271,7 +292,37 @@ async function resetLimits() {
   if (outcome) await refresh();
 }
 
+async function toggleProvider(id, input) {
+  const enabled = input.checked;
+  input.disabled = true;
+  try {
+    const response = await fetch('./api/providers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, enabled }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await response.json();
+    if (!response.ok || !data.providers) {
+      throw new Error(data.error || 'Не удалось переключить адаптер.');
+    }
+    await refresh();
+  } catch (error) {
+    input.checked = !enabled;
+    input.closest('.switch').querySelector('.switch-label').textContent =
+      input.checked ? 'Адаптер включён' : 'Адаптер отключён';
+    statusLine.classList.add('error');
+    statusLine.textContent = error.message || 'Не удалось переключить адаптер.';
+  } finally {
+    input.disabled = false;
+  }
+}
+
 followBbTheme();
 refreshButton.addEventListener('click', refresh);
 resetButton.addEventListener('click', resetLimits);
+for (const id of ['codex', 'kimi']) {
+  const input = document.querySelector(`#toggle-${id}`);
+  input.addEventListener('change', () => toggleProvider(id, input));
+}
 refresh();
