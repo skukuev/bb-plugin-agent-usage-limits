@@ -13,17 +13,26 @@ from pathlib import Path
 import selectors
 import subprocess
 from time import monotonic
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import UUID
+
+
+def _child_env():
+    """Child CLIs call external APIs; strip this host's proxy config, which blocks them."""
+    env = {key: value for key, value in os.environ.items()
+           if key.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+    for key in ("NO_PROXY", "no_proxy"):
+        env.pop(key, None)
+    return env
 
 
 @contextmanager
 def codex_session():
     command = ["codex", "app-server", "--listen", "stdio://"]
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL) as process, selectors.DefaultSelector() as selector:
+                          stderr=subprocess.DEVNULL, env=_child_env()) as process, selectors.DefaultSelector() as selector:
         selector.register(process.stdout, selectors.EVENT_READ)
         deadline = monotonic() + 15
         buffer = bytearray()
@@ -44,7 +53,13 @@ def codex_session():
                         message = reply["error"].get("message", "").lower()
                         if "auth" in message or "logged in" in message or "chatgpt" in message:
                             raise RuntimeError("Вход в ChatGPT недоступен для Codex на этом хосте.")
-                        raise RuntimeError("Codex вернул ошибку при обработке запроса.")
+                        if "workspace routing" in message:
+                            # codex_models_manager не смог открыть chatgpt.com (Cloudflare 403)
+                            # и заблокировал учётные запросы.
+                            raise RuntimeError("Сеть ChatGPT недоступна для Codex на этом хосте: "
+                                               "chatgpt.com отвечает 403. Проверьте доступ к chatgpt.com "
+                                               "или прокси-настройки.")
+                        raise RuntimeError(f"Codex вернул ошибку: {reply['error'].get('message') or reply['error'].get('code')}")
                     return reply["result"]
                 if not selector.select(max(0, deadline - monotonic())):
                     break
@@ -226,6 +241,13 @@ def read_kimi_limits():
         if error.code in (401, 403):
             raise RuntimeError("Вход в Kimi Code недоступен. Выполните вход командой kimi login.") from None
         raise RuntimeError("Локальный сервер Kimi Code вернул ошибку при чтении лимитов.") from None
+    except RuntimeError:
+        raise
+    except (URLError, OSError) as error:
+        raise RuntimeError("Локальный сервер Kimi Code недоступен. Проверьте, что kimi web "
+                           "запускается и отвечает.") from error
+    except (ValueError, TypeError, KeyError) as error:
+        raise RuntimeError("Kimi Code вернул некорректный ответ при чтении лимитов.") from error
 
     result = kimi_result(usage_envelope, "Kimi Code не смог получить данные о лимитах.")
     usages = (result.get("quota") or {}).get("usages") or {}
