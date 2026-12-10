@@ -1,4 +1,4 @@
-"""Serve the signed-in Codex and Kimi Code quota windows on the local BB host."""
+"""Serve signed-in provider quota windows on the local BB host."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +18,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from uuid import UUID
+
+from agy_limits import read_agy_limits
 
 
 def _augmented_env():
@@ -303,11 +305,18 @@ def consume_reset(key):
     return {"outcome": outcome}
 
 
+def read_antigravity_limits():
+    return read_agy_limits(_augmented_env())
+
+
+PROVIDERS = (
+    ("codex", "Codex", read_codex_limits),
+    ("kimi", "Kimi Code", read_kimi_limits),
+    ("agy", "Antigravity", read_antigravity_limits),
+)
+
+
 def read_all_limits():
-    providers = (
-        ("codex", "Codex", read_codex_limits),
-        ("kimi", "Kimi Code", read_kimi_limits),
-    )
     settings = read_settings()
 
     def read_provider(provider):
@@ -323,14 +332,14 @@ def read_all_limits():
             return {"id": provider_id, "name": name, "enabled": True,
                     "error": f"Не удалось получить данные от {name}."}
 
-    with ThreadPoolExecutor(max_workers=len(providers)) as executor:
-        snapshots = list(executor.map(read_provider, providers))
+    with ThreadPoolExecutor(max_workers=len(PROVIDERS)) as executor:
+        snapshots = list(executor.map(read_provider, PROVIDERS))
     return {"updatedAt": datetime.now(timezone.utc).isoformat(), "providers": snapshots}
 
 
 SETTINGS_FILE = Path(__file__).resolve().parent / "provider-settings.json"
 SETTINGS_LOCK = threading.Lock()
-PROVIDER_IDS = ("codex", "kimi")
+PROVIDER_IDS = tuple(provider_id for provider_id, _, _ in PROVIDERS)
 
 
 def read_settings():
@@ -343,11 +352,14 @@ def read_settings():
     return {provider_id: saved.get(provider_id) is not False for provider_id in PROVIDER_IDS}
 
 
-def write_settings(settings):
+def set_provider_enabled(provider_id, enabled):
     with SETTINGS_LOCK:
+        settings = read_settings()
+        settings[provider_id] = enabled
         temporary = SETTINGS_FILE.with_suffix(".tmp")
         temporary.write_text(json.dumps(settings, ensure_ascii=False, indent=2), encoding="utf-8")
         temporary.replace(SETTINGS_FILE)
+        return settings
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -431,10 +443,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except (ValueError, TypeError, KeyError):
             self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Некорректный запрос переключения адаптера."})
             return
-        settings = read_settings()
-        settings[provider_id] = enabled
         try:
-            write_settings(settings)
+            settings = set_provider_enabled(provider_id, enabled)
         except OSError:
             self.send_json(HTTPStatus.INTERNAL_SERVER_ERROR,
                            {"error": "Не удалось сохранить настройки адаптеров."})

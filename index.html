@@ -12,7 +12,6 @@
     <header>
       <div>
         <h1>Лимиты провайдеров</h1>
-        <p>Подключённые учётные записи Codex и Kimi Code</p>
       </div>
       <button id="refresh" type="button">Обновить</button>
     </header>
@@ -69,6 +68,27 @@
         <p class="account-error" role="status" hidden></p>
       </section>
       <div id="kimi-limits" class="limits"></div>
+    </section>
+
+    <section id="provider-agy" class="provider" aria-labelledby="agy-title">
+      <div class="provider-header">
+        <div>
+          <h2 id="agy-title">Antigravity</h2>
+          <p>Учётная запись Google</p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-agy" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">Адаптер включён</span>
+        </label>
+      </div>
+      <p class="provider-error" role="status" hidden></p>
+      <section class="window account" aria-label="Учётная запись Antigravity" hidden>
+        <h3>Учётная запись Antigravity</h3>
+        <dl></dl>
+        <p class="account-error" role="status" hidden></p>
+      </section>
+      <div id="agy-limits" class="limits"></div>
     </section>
   </main>
   <template id="bucket">

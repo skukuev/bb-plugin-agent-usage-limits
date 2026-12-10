@@ -78,22 +78,31 @@ function resetDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function render(limits, providerId) {
-  const limitsPanel = document.querySelector(`#${providerId}-limits`);
+function render({ limits, id, name }) {
+  const limitsPanel = document.querySelector(`#${id}-limits`);
   const buckets = limits.map((bucket) => {
     const section = document.querySelector('#bucket').content.firstElementChild.cloneNode(true);
     section.querySelector('h3').textContent = bucket.name;
-    section.querySelector('h3').hidden = limits.length === 1;
+    section.querySelector('h3').hidden = limits.length === 1 && id !== 'agy';
     for (const window of bucket.windows) {
       const card = document.querySelector('#window').content.firstElementChild.cloneNode(true);
       const label = windowLabel(window);
-      const remaining = Math.max(0, Math.min(100, 100 - window.usedPercent));
       const resetsAt = resetDate(window.resetsAt);
       card.querySelector('h4').textContent = label;
-      card.querySelector('strong').textContent = percent.format(remaining / 100);
-      card.querySelector('meter').value = remaining;
-      card.querySelector('meter').setAttribute('aria-label', `Остаток · ${label}`);
-      card.querySelector('.used').textContent = `Использовано ${percent.format(window.usedPercent / 100)}`;
+      const meter = card.querySelector('meter');
+      const used = card.querySelector('.used');
+      const value = card.querySelector('strong');
+      if (Number.isFinite(window.remainingCount)) {
+        value.textContent = window.remainingCount.toLocaleString('ru');
+        meter.hidden = true;
+        used.hidden = true;
+      } else {
+        const remaining = Math.max(0, Math.min(100, 100 - window.usedPercent));
+        value.textContent = percent.format(remaining / 100);
+        meter.value = remaining;
+        meter.setAttribute('aria-label', `Остаток · ${label}`);
+        used.textContent = `Использовано ${percent.format(window.usedPercent / 100)}`;
+      }
       card.querySelector('.reset').textContent = resetsAt
         ? `Сброс ${resetTime.format(resetsAt)}`
         : 'Время сброса неизвестно';
@@ -108,9 +117,7 @@ function render(limits, providerId) {
   });
   limitsPanel.replaceChildren(...buckets);
   if (limits.length === 0) {
-    limitsPanel.textContent = providerId === 'kimi'
-      ? 'Kimi Code не вернул данные по окнам лимитов.'
-      : 'Codex не вернул данные по окнам лимитов.';
+    limitsPanel.textContent = `${name} не вернул данные по окнам лимитов.`;
   }
 }
 
@@ -130,6 +137,11 @@ function renderAccount(provider) {
         gcp: 'Google Cloud',
       })[account.type] ?? 'Недоступен'],
       ['Почта для входа', account.email || 'Недоступна'],
+    ];
+  } else if (provider.id === 'agy') {
+    fields = [
+      ['Почта', account.email],
+      ['Тариф', account.plan],
     ];
   } else {
     fields = [
@@ -217,7 +229,7 @@ function renderProvider(provider) {
     return;
   }
 
-  render(provider.limits, provider.id);
+  render(provider);
   renderAccount(provider);
   if (provider.id === 'codex') {
     renderResets(provider.resets);
@@ -321,8 +333,7 @@ async function toggleProvider(id, input) {
 followBbTheme();
 refreshButton.addEventListener('click', refresh);
 resetButton.addEventListener('click', resetLimits);
-for (const id of ['codex', 'kimi']) {
-  const input = document.querySelector(`#toggle-${id}`);
-  input.addEventListener('change', () => toggleProvider(id, input));
+for (const input of document.querySelectorAll('.provider .switch input')) {
+  input.addEventListener('change', () => toggleProvider(input.id.slice('toggle-'.length), input));
 }
 refresh();
