@@ -1,23 +1,13 @@
+use crate::process::{self, ManagedChild, Result};
 use serde_json::{json, Value};
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::io::Write;
+use std::process::{ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-
 pub fn read_snapshot(cli: &OsString, args: &[OsString]) -> Result<Value> {
     let mut session = Session::start(cli, args)?;
-    session.call(
-        0,
-        "initialize",
-        json!({
-            "clientInfo": {"name": "bb_provider_limits", "version": "1.0"},
-            "capabilities": {"experimentalApi": true}
-        }),
-    )?;
-    session.send(json!({"method": "initialized"}))?;
     let profile = session.call(1, "account/read", json!({"refreshToken": false}))?;
     let account = &profile["account"];
     if account["type"] != "chatgpt" {
@@ -82,8 +72,21 @@ fn group(id: &str, bucket: &Value) -> Option<Value> {
     }))
 }
 
+pub fn reset(cli: &OsString, key: &str) -> Result<Value> {
+    let mut session = Session::start(cli, &[])?;
+    let result = session.call(
+        1,
+        "account/rateLimitResetCredit/consume",
+        json!({"idempotencyKey": key}),
+    )?;
+    match result["outcome"].as_str() {
+        Some("reset" | "alreadyRedeemed" | "nothingToReset" | "noCredit") => Ok(result),
+        _ => Err("Codex не подтвердил результат сброса.".into()),
+    }
+}
+
 struct Session {
-    child: Child,
+    _child: ManagedChild,
     input: ChildStdin,
     output: Receiver<std::io::Result<String>>,
     deadline: Instant,
@@ -91,30 +94,41 @@ struct Session {
 
 impl Session {
     fn start(cli: &OsString, args: &[OsString]) -> Result<Self> {
-        let mut child = Command::new(cli)
+        let mut command = Command::new(cli);
+        command
             .args(args)
             .args(["app-server", "--listen", "stdio://"])
+            .env("PATH", process::path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let input = child.stdin.take().expect("piped stdin");
-        let reader = BufReader::new(child.stdout.take().expect("piped stdout"));
-        let (sender, output) = mpsc::sync_channel(16);
-        std::thread::spawn(move || {
-            for line in reader.lines() {
-                let failed = line.is_err();
-                if sender.send(line).is_err() || failed {
-                    break;
-                }
+            .stderr(Stdio::null());
+        for (key, _) in std::env::vars_os() {
+            if matches!(
+                key.to_string_lossy().to_ascii_lowercase().as_str(),
+                "http_proxy" | "https_proxy" | "all_proxy" | "no_proxy"
+            ) {
+                command.env_remove(key);
             }
-        });
-        Ok(Self {
-            child,
+        }
+        let mut child = ManagedChild(command.spawn()?);
+        let input = child.0.stdin.take().expect("piped stdin");
+        let output = process::lines(child.0.stdout.take().expect("piped stdout"));
+        let mut session = Self {
+            _child: child,
             input,
             output,
             deadline: Instant::now() + Duration::from_secs(15),
-        })
+        };
+        session.call(
+            0,
+            "initialize",
+            json!({
+                "clientInfo": {"name": "bb_provider_limits", "version": "1.0"},
+                "capabilities": {"experimentalApi": true}
+            }),
+        )?;
+        session.send(json!({"method": "initialized"}))?;
+        Ok(session)
     }
 
     fn send(&mut self, message: Value) -> Result<()> {
@@ -156,12 +170,5 @@ impl Session {
                 .cloned()
                 .ok_or_else(|| "Codex не вернул результат.".into());
         }
-    }
-}
-
-impl Drop for Session {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
     }
 }
