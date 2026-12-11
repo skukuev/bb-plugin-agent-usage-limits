@@ -401,35 +401,3 @@ fn empty_refresh_fields_restore_defaults_without_changing_other_fields() {
         json!({"freshnessSeconds": 0, "retrySeconds": null})
     );
 }
-
-#[test]
-fn periodic_refresh_waits_for_expiry_and_stops_when_the_interval_is_zero() {
-    let dashboard = Dashboard::start("");
-    let settings = format!("{}/api/refresh-policy", dashboard.origin);
-    let set_freshness = |seconds| {
-        dashboard
-            .agent
-            .post(&settings)
-            .send_json(json!({"freshnessSeconds": seconds}))
-            .unwrap();
-    };
-
-    set_freshness(2);
-    let initial = dashboard.get("/api/limits/codex?mode=automatic");
-    assert!(initial["updatedAt"].is_string());
-    let fresh = dashboard.get("/api/limits/codex?mode=periodic");
-    assert_eq!(fresh["updatedAt"], initial["updatedAt"]);
-
-    std::thread::sleep(Duration::from_secs(2));
-    let expired = dashboard.get("/api/limits/codex?mode=periodic");
-    assert!(expired["updatedAt"].is_string());
-    assert_ne!(expired["updatedAt"], initial["updatedAt"]);
-
-    set_freshness(0);
-    let disabled = dashboard.get("/api/limits/codex?mode=periodic");
-    assert_eq!(disabled["updatedAt"], expired["updatedAt"]);
-    assert_ne!(
-        dashboard.get("/api/limits/codex?mode=automatic")["updatedAt"],
-        expired["updatedAt"]
-    );
-}

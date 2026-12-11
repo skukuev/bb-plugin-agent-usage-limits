@@ -55,7 +55,7 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       {intervals && (
         <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
           <RefreshInterval field="freshnessSeconds" label="Свежесть снимка, с"
-            hint="Пока дашборд открыт, снимок обновляется по истечении интервала. 0 — опрос при открытии."
+            hint="0 — обновлять при каждом открытии."
             initial={intervals.refreshOverrides.freshnessSeconds}
             fallback={intervals.refreshDefaults.freshnessSeconds} />
           <RefreshInterval field="retrySeconds" label="Автоповтор после ошибки, с"

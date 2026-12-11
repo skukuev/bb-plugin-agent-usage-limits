@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { buttonClass, message, request, type Provider, type RefreshPolicy } from "../limits-client";
+import { buttonClass, message, request, type Provider } from "../limits-client";
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
 import { ProviderCard } from "./provider-card";
 
@@ -34,7 +34,7 @@ export function Dashboard({ directory, openSettings }: {
       retries.set(provider.id, timer);
     }
 
-    async function refresh(id: string, mode?: "automatic" | "periodic" | "retry") {
+    async function refresh(id: string, mode?: "automatic" | "retry") {
       if (attempts.has(id) || visibility.get(id) !== true) return;
       clearRetry(id);
       const attempt = new AbortController();
@@ -66,10 +66,9 @@ export function Dashboard({ directory, openSettings }: {
       if (listing) return;
       listing = true;
       try {
-        const { providers, refreshPolicy } = await request<{ providers: Provider[]; refreshPolicy: RefreshPolicy }>(
-          "providers", { signal: lifetime.signal },
-        );
+        const { providers } = await request<{ providers: Provider[] }>("providers", { signal: lifetime.signal });
         if (lifetime.signal.aborted) return;
+        const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
         const previousVisibility = visibility;
         visibility = new Map(providers.map((provider) => [provider.id, provider.enabled]));
         for (const [id, attempt] of attempts) {
@@ -83,18 +82,10 @@ export function Dashboard({ directory, openSettings }: {
           return previous && previous.enabled === provider.enabled && attempts.has(provider.id) ? previous : provider;
         }));
         setError("");
-        for (const provider of providers) {
-          scheduleRetry(provider);
-          if (!provider.enabled) continue;
-          const wasEnabled = previousVisibility.get(provider.id);
-          if (wasEnabled === false) {
-            void refresh(provider.id);
-          } else if (provider.automaticRefreshDue) {
-            if (wasEnabled === undefined) void refresh(provider.id, "automatic");
-            else if (!document.hidden && refreshPolicy.freshnessSeconds > 0 && !provider.error) {
-              void refresh(provider.id, "periodic");
-            }
-          }
+        for (const provider of providers) scheduleRetry(provider);
+        for (const provider of changed) {
+          if (previousVisibility.has(provider.id)) void refresh(provider.id);
+          else if (provider.automaticRefreshDue) void refresh(provider.id, "automatic");
         }
       } catch (error) {
         if (!lifetime.signal.aborted) setError(message(error));

@@ -51,7 +51,6 @@ impl Dashboard {
         let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
         let mode = match query {
             "mode=automatic" => RefreshMode::Automatic,
-            "mode=periodic" => RefreshMode::Periodic,
             "mode=retry" => RefreshMode::Retry,
             _ => RefreshMode::Manual,
         };
