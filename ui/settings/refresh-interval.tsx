@@ -10,7 +10,7 @@ type IntervalProps = {
 };
 
 export function RefreshInterval({ field, label, hint, initial, fallback }: IntervalProps) {
-  const id = `provider-limits-${field}`;
+  const id = `agent-usage-limits-${field}`;
   const [error, setError] = useState("");
   const showingFallback = useRef(false);
   const draft = useRef<{
