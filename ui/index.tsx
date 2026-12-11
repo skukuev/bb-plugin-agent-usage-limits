@@ -17,14 +17,14 @@ function SettingsPanel() {
 export default definePluginApp((app) => {
   app.slots.navPanel({
     id: "dashboard",
-    title: "Лимиты провайдеров",
+    title: bb.name,
     icon: bb.branding.icon,
     path: "dashboard",
     component: DashboardPanel,
   });
   app.slots.settingsSection({
     id: "visibility",
-    title: "Провайдеры на дашборде",
+    title: "Dashboard Providers",
     component: SettingsPanel,
   });
 });

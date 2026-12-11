@@ -1,13 +1,13 @@
 {
   "name": "bb-plugin-provider-limits",
-  "version": "1.8.8",
+  "version": "1.8.9",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
     "bbPluginSdk": ">=0.6.255"
   },
   "bb": {
-    "name": "Лимиты провайдеров",
+    "name": "Provider Limits",
     "description": "Дашборд лимитов Codex, Kimi Code и Antigravity в панели навигации BB.",
     "branding": {
       "icon": "ChartColumn"
