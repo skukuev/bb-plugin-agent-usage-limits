@@ -1,3 +1,4 @@
+import { experimental_ProviderIcon as ProviderIcon, type ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
 import { useState } from "react";
 import { buttonClass, request, type LimitWindow, type Provider } from "../limits-client";
 
@@ -90,15 +91,19 @@ function Reset({ provider, refresh }: { provider: Provider; refresh: () => void 
   );
 }
 
-export function ProviderCard({ provider, pending, refresh }: {
+export function ProviderCard({ provider, icon, pending, refresh }: {
   provider: Provider;
+  icon: ExperimentalProviderIconProps["provider"];
   pending: boolean;
   refresh: () => void;
 }) {
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{provider.name}</h2>
+        <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+          <ProviderIcon providerKind="agent" provider={icon} className="size-5 shrink-0" aria-hidden />
+          <span className="break-words">{provider.name}</span>
+        </h2>
         {pending ? (
           <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true" className="size-3 animate-spin rounded-full border border-current border-r-transparent" />

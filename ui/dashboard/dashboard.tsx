@@ -118,8 +118,8 @@ export function Dashboard({ directory, openSettings }: {
             <button type="button" className={buttonClass} onClick={openSettings}>Открыть настройки</button>
           </div>
         )}
-        {enabled?.map(({ provider }) => (
-          <ProviderCard key={provider.id} provider={provider} pending={pending.has(provider.id)}
+        {enabled?.map(({ provider, icon }) => (
+          <ProviderCard key={provider.id} provider={provider} icon={icon} pending={pending.has(provider.id)}
             refresh={() => refreshProvider.current(provider.id)} />
         ))}
       </main>
