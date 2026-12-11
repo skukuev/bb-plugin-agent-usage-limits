@@ -14,6 +14,13 @@ if (args[0] === "usage") {
   const command = JSON.parse(args[1]).statusLine.command;
   const modeFile = process.env.PROVIDER_LIMITS_FIXTURE_MODE_FILE;
   const mode = modeFile && fs.readFileSync(modeFile, "utf8");
-  const plan = mode === "agy-profile-error" ? undefined : "Pro";
-  execSync(command, { input: JSON.stringify({ email: "agy@example.test", plan_tier: plan }) });
+  const publish = (plan) => execSync(command, {
+    input: JSON.stringify({ email: "agy@example.test", plan_tier: plan }),
+  });
+  if (mode === "agy-profile-staged") {
+    publish();
+    setTimeout(() => publish("Pro"), 250);
+  } else {
+    publish(mode === "agy-profile-error" ? undefined : "Pro");
+  }
 }

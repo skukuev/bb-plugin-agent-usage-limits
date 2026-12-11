@@ -258,3 +258,12 @@ fn does_not_overwrite_a_known_tariff_when_antigravity_profile_is_incomplete() {
     assert_eq!(failed["account"]["plan"], "Pro");
     assert_eq!(failed["updatedAt"], good["updatedAt"]);
 }
+
+#[test]
+fn waits_for_antigravity_tariff_after_the_initial_email() {
+    let dashboard = Dashboard::start("agy-profile-staged");
+    let provider = dashboard.get("/api/limits/agy");
+    assert_eq!(provider["account"]["email"], "agy@example.test");
+    assert_eq!(provider["account"]["plan"], "Pro");
+    assert!(provider["accountError"].is_null());
+}

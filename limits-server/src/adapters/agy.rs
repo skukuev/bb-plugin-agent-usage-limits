@@ -91,11 +91,14 @@ fn read_profile() -> Result<Value> {
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
         process::check_cancelled()?;
+        let finished = child.0.try_wait()?.is_some() || Instant::now() >= deadline;
         if let Ok(data) = std::fs::read(&profile) {
             let account: Value = serde_json::from_slice(&data)?;
-            return Ok(json!({"email": account["email"], "plan": account["plan_tier"]}));
+            if finished || (account["email"].is_string() && account["plan_tier"].is_string()) {
+                return Ok(json!({"email": account["email"], "plan": account["plan_tier"]}));
+            }
         }
-        if child.0.try_wait()?.is_some() || Instant::now() >= deadline {
+        if finished {
             return Ok(json!({}));
         }
         std::thread::sleep(Duration::from_millis(50));
