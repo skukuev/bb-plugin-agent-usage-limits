@@ -1,7 +1,16 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
+import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { buttonClass, message, request, type Provider, type RefreshPolicy } from "../limits-client";
 
-export function ProviderSettings() {
+type DirectoryProvider = ComponentProps<typeof ProviderIcon>["provider"] & { displayName: string };
+
+const directoryIds: Record<string, string> = {
+  codex: "codex",
+  kimi: "acp-kimi-code",
+  agy: "acp-antigravity",
+};
+
+export function ProviderSettings({ directory }: { directory: readonly DirectoryProvider[] }) {
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState(false);
   const [intervals, setIntervals] = useState<{ freshnessSeconds: string; retrySeconds: string }>();
@@ -68,6 +77,18 @@ export function ProviderSettings() {
     intervals.retrySeconds !== String(savedPolicy.retrySeconds)
   );
 
+  const directoryById = new Map(directory.map((entry, order) => [entry.id, { entry, order }]));
+  const cards = providers?.map((provider) => {
+    const id = directoryIds[provider.id] ?? provider.id;
+    const match = directoryById.get(id);
+    return {
+      provider,
+      icon: match?.entry ?? { id },
+      name: match?.entry.displayName ?? provider.name,
+      order: match?.order ?? Number.POSITIVE_INFINITY,
+    };
+  }).sort((left, right) => left.order - right.order);
+
   return (
     <>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -99,18 +120,28 @@ export function ProviderSettings() {
           </button>
         </form>
       )}
-      {providers && (
-        <div className="divide-y divide-border rounded-lg border border-border bg-card text-card-foreground">
-          {providers.map((provider) => (
-            <label key={provider.id} className="flex items-center justify-between gap-3 p-3 text-sm">
-              {provider.name}
-              <input
-                type="checkbox" role="switch" checked={provider.enabled} disabled={pending}
-                onChange={(event) => void toggle(provider.id, event.currentTarget.checked)}
-              />
-            </label>
+      {cards && (
+        <ul className="space-y-2">
+          {cards.map(({ provider, icon, name }) => (
+            <li key={provider.id}>
+              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-card-foreground hover:bg-muted/40">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
+                  <ProviderIcon providerKind="agent" provider={icon} className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
+                <span className="relative inline-flex shrink-0">
+                  <input
+                    type="checkbox" role="switch" className="peer sr-only" checked={provider.enabled} disabled={pending}
+                    onChange={(event) => void toggle(provider.id, event.currentTarget.checked)}
+                  />
+                  <span aria-hidden="true" className="flex h-5 w-9 items-center rounded-full bg-input p-0.5 motion-safe:transition-colors peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:opacity-50 peer-checked:[&>span]:translate-x-4">
+                    <span className="size-4 rounded-full bg-background motion-safe:transition-transform" />
+                  </span>
+                </span>
+              </label>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </>
   );

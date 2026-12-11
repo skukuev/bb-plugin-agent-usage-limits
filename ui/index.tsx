@@ -1,4 +1,4 @@
-import { definePluginApp, useBbNavigate } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, experimental_useProviders, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import { ProviderSettings } from "./settings/provider-settings";
 import { Dashboard } from "./dashboard/dashboard";
 import { bb } from "../package.json";
@@ -6,6 +6,11 @@ import { bb } from "../package.json";
 function DashboardPanel() {
   const navigate = useBbNavigate();
   return <Dashboard openSettings={() => navigate.experimental_toSettings()} />;
+}
+
+function SettingsPanel() {
+  const { providers } = experimental_useProviders();
+  return <ProviderSettings directory={providers} />;
 }
 
 export default definePluginApp((app) => {
@@ -19,6 +24,6 @@ export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "visibility",
     title: "Провайдеры на дашборде",
-    component: ProviderSettings,
+    component: SettingsPanel,
   });
 });
