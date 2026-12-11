@@ -3,7 +3,7 @@ use crate::providers::{self, PROVIDERS};
 use crate::{
     adapters::codex,
     process,
-    settings::{RefreshPolicy, Settings},
+    settings::{RefreshSettings, Settings},
     snapshots,
 };
 use serde_json::{json, Value};
@@ -62,14 +62,13 @@ impl Dashboard {
             }
             (Method::Get, "/api/limits") => json_response(200, self.limits()),
             (Method::Get, "/api/providers") => {
-                let policy = self.settings.policy();
-                json_response(
-                    200,
-                    json!({
-                        "providers": (0..PROVIDERS.len()).map(|index| self.snapshots.current(index, policy)).collect::<Vec<_>>(),
-                        "refreshPolicy": policy.json(),
-                    }),
-                )
+                let refresh = self.settings.refresh();
+                let policy = refresh.policy();
+                let mut response = refresh.json();
+                response["providers"] = json!((0..PROVIDERS.len())
+                    .map(|index| self.snapshots.current(index, policy))
+                    .collect::<Vec<_>>());
+                json_response(200, response)
             }
             (Method::Get, path) if path.starts_with("/api/limits/") => {
                 match providers::index(path.trim_start_matches("/api/limits/")) {
@@ -139,17 +138,18 @@ impl Dashboard {
     }
 
     fn update_policy(&self, request: &mut Request) -> Reply {
-        let Some(policy) = payload(request).as_ref().and_then(RefreshPolicy::parse) else {
+        let changes = payload(request);
+        let Some(changes) = changes.as_ref().and_then(RefreshSettings::updates) else {
             return error(
                 400,
-                "Введите целое неотрицательное число секунд для каждого интервала.",
+                "Введите целое неотрицательное число секунд или оставьте поле пустым.",
             );
         };
         let _guard = self.lock.lock().expect("settings lock");
-        if self.settings.set("refreshPolicy", policy.json()).is_err() {
-            return error(500, "Не удалось сохранить интервалы обновления.");
+        match self.settings.update_refresh(changes) {
+            Ok(settings) => json_response(200, settings.json()),
+            Err(_) => error(500, "Не удалось сохранить интервалы обновления."),
         }
-        json_response(200, json!({"refreshPolicy": policy.json()}))
     }
 }
 

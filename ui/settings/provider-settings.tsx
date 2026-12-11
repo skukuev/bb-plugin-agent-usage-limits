@@ -1,24 +1,27 @@
 import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
-import { useEffect, useState, type FormEvent } from "react";
-import { buttonClass, message, request, type Provider, type RefreshPolicy } from "../limits-client";
+import { useEffect, useState } from "react";
+import { message, request, type Provider, type RefreshPolicy } from "../limits-client";
 
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
+import { RefreshInterval } from "./refresh-interval";
+
+type RefreshIntervals = {
+  refreshDefaults: RefreshPolicy;
+  refreshOverrides: Record<keyof RefreshPolicy, number | null>;
+};
 
 export function ProviderSettings({ directory }: { directory: readonly DirectoryProvider[] }) {
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState(false);
-  const [intervals, setIntervals] = useState<{ freshnessSeconds: string; retrySeconds: string }>();
-  const [savedPolicy, setSavedPolicy] = useState<RefreshPolicy>();
-  const [saving, setSaving] = useState(false);
+  const [intervals, setIntervals] = useState<RefreshIntervals>();
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ providers: Provider[]; refreshPolicy: RefreshPolicy }>("providers", { signal: controller.signal })
-      .then(({ providers, refreshPolicy }) => {
+    request<{ providers: Provider[] } & RefreshIntervals>("providers", { signal: controller.signal })
+      .then(({ providers, refreshDefaults, refreshOverrides }) => {
         setProviders(providers);
-        setSavedPolicy(refreshPolicy);
-        setIntervals(asInputs(refreshPolicy));
+        setIntervals({ refreshDefaults, refreshOverrides });
       })
       .catch((error: unknown) => { if (!controller.signal.aborted) setError(message(error)); });
     return () => controller.abort();
@@ -43,34 +46,6 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
     }
   }
 
-  async function savePolicy(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!intervals || saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      const result = await request<{ refreshPolicy: RefreshPolicy }>("refresh-policy", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          freshnessSeconds: Number(intervals.freshnessSeconds),
-          retrySeconds: Number(intervals.retrySeconds),
-        }),
-      });
-      setSavedPolicy(result.refreshPolicy);
-      setIntervals(asInputs(result.refreshPolicy));
-    } catch (error) {
-      setError(message(error));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const dirty = intervals && savedPolicy && (
-    intervals.freshnessSeconds !== String(savedPolicy.freshnessSeconds) ||
-    intervals.retrySeconds !== String(savedPolicy.retrySeconds)
-  );
-
   const cards = providers && orderedProviders(providers, directory);
 
   return (
@@ -78,31 +53,16 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Загрузка настроек</p>}
       {intervals && (
-        <form className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground" onSubmit={(event) => void savePolicy(event)}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="provider-limits-freshness">
-              Свежесть снимка, с
-              <span className="block text-muted-foreground">0 — обновлять при каждом открытии.</span>
-            </label>
-            <input id="provider-limits-freshness" className="w-24 rounded-md border border-border bg-background px-2 py-1"
-              type="number" min={0} max={4_294_967_295} step={1} required disabled={saving}
-              value={intervals.freshnessSeconds}
-              onChange={(event) => setIntervals({ ...intervals, freshnessSeconds: event.currentTarget.value })} />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor="provider-limits-retry">
-              Автоповтор после ошибки, с
-              <span className="block text-muted-foreground">0 — отключить автоповтор.</span>
-            </label>
-            <input id="provider-limits-retry" className="w-24 rounded-md border border-border bg-background px-2 py-1"
-              type="number" min={0} max={4_294_967_295} step={1} required disabled={saving}
-              value={intervals.retrySeconds}
-              onChange={(event) => setIntervals({ ...intervals, retrySeconds: event.currentTarget.value })} />
-          </div>
-          <button type="submit" className={buttonClass} disabled={!dirty || saving}>
-            {saving ? "Сохранение" : "Сохранить интервалы"}
-          </button>
-        </form>
+        <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
+          <RefreshInterval field="freshnessSeconds" label="Свежесть снимка, с"
+            hint="0 — обновлять при каждом открытии."
+            initial={intervals.refreshOverrides.freshnessSeconds}
+            fallback={intervals.refreshDefaults.freshnessSeconds} />
+          <RefreshInterval field="retrySeconds" label="Автоповтор после ошибки, с"
+            hint="0 — отключить автоповтор."
+            initial={intervals.refreshOverrides.retrySeconds}
+            fallback={intervals.refreshDefaults.retrySeconds} />
+        </div>
       )}
       {cards && (
         <ul className="space-y-2">
@@ -129,12 +89,4 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       )}
     </>
   );
-}
-
-
-function asInputs(policy: RefreshPolicy) {
-  return {
-    freshnessSeconds: String(policy.freshnessSeconds),
-    retrySeconds: String(policy.retrySeconds),
-  };
 }

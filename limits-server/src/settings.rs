@@ -11,13 +11,6 @@ pub struct RefreshPolicy {
 }
 
 impl RefreshPolicy {
-    pub fn parse(value: &Value) -> Option<Self> {
-        Some(Self {
-            freshness_seconds: seconds(&value["freshnessSeconds"])?,
-            retry_seconds: seconds(&value["retrySeconds"])?,
-        })
-    }
-
     pub fn retry_delay(self, failed_at: Option<Instant>) -> Option<Duration> {
         let failed_at = failed_at?;
         (self.retry_seconds != 0).then(|| {
@@ -45,6 +38,46 @@ impl RefreshPolicy {
     }
 }
 
+const DEFAULT_REFRESH_POLICY: RefreshPolicy = RefreshPolicy {
+    freshness_seconds: 120,
+    retry_seconds: 0,
+};
+
+const REFRESH_FIELDS: [&str; 2] = ["freshnessSeconds", "retrySeconds"];
+
+pub struct RefreshSettings {
+    overrides: Value,
+}
+
+impl RefreshSettings {
+    pub fn policy(&self) -> RefreshPolicy {
+        RefreshPolicy {
+            freshness_seconds: seconds(&self.overrides["freshnessSeconds"])
+                .unwrap_or(DEFAULT_REFRESH_POLICY.freshness_seconds),
+            retry_seconds: seconds(&self.overrides["retrySeconds"])
+                .unwrap_or(DEFAULT_REFRESH_POLICY.retry_seconds),
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "refreshPolicy": self.policy().json(),
+            "refreshOverrides": self.overrides,
+            "refreshDefaults": DEFAULT_REFRESH_POLICY.json(),
+        })
+    }
+
+    pub fn updates(value: &Value) -> Option<&serde_json::Map<String, Value>> {
+        let changes = value.as_object()?;
+        (!changes.is_empty()
+            && changes.iter().all(|(field, value)| {
+                REFRESH_FIELDS.contains(&field.as_str())
+                    && (value.is_null() || seconds(value).is_some())
+            }))
+        .then_some(changes)
+    }
+}
+
 fn seconds(value: &Value) -> Option<u32> {
     value.as_u64()?.try_into().ok()
 }
@@ -57,12 +90,30 @@ impl Settings {
     }
 
     pub fn policy(&self) -> RefreshPolicy {
+        self.refresh().policy()
+    }
+
+    pub fn refresh(&self) -> RefreshSettings {
         let saved = read_json(&self.0);
         let value = &saved["refreshPolicy"];
-        RefreshPolicy {
-            freshness_seconds: seconds(&value["freshnessSeconds"]).unwrap_or(120),
-            retry_seconds: seconds(&value["retrySeconds"]).unwrap_or(0),
+        RefreshSettings {
+            overrides: json!({
+                "freshnessSeconds": seconds(&value["freshnessSeconds"]),
+                "retrySeconds": seconds(&value["retrySeconds"]),
+            }),
         }
+    }
+
+    pub fn update_refresh(
+        &self,
+        changes: &serde_json::Map<String, Value>,
+    ) -> std::io::Result<RefreshSettings> {
+        let mut settings = self.refresh();
+        for (field, value) in changes {
+            settings.overrides[field] = value.clone();
+        }
+        self.set("refreshPolicy", settings.overrides.clone())?;
+        Ok(settings)
     }
 
     pub fn providers(&self) -> Value {

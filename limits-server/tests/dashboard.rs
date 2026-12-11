@@ -354,3 +354,50 @@ fn refresh_intervals_persist_alongside_provider_switches() {
     assert_eq!(restored["refreshPolicy"], policy);
     assert_eq!(restored["providers"][2]["enabled"], false);
 }
+
+#[test]
+fn empty_refresh_fields_restore_defaults_without_changing_other_fields() {
+    let directory = std::sync::Arc::new(tempfile::tempdir().unwrap());
+    let dashboard = Dashboard::start_in(directory.clone(), "");
+    let url = format!("{}/api/refresh-policy", dashboard.origin);
+    let set = |changes| -> Value {
+        dashboard
+            .agent
+            .post(&url)
+            .send_json(changes)
+            .unwrap()
+            .into_json()
+            .unwrap()
+    };
+    let initial = dashboard.get("/api/providers");
+    assert_eq!(
+        initial["refreshDefaults"],
+        json!({"freshnessSeconds": 120, "retrySeconds": 0})
+    );
+    assert_eq!(
+        initial["refreshOverrides"],
+        json!({"freshnessSeconds": null, "retrySeconds": null})
+    );
+    set(json!({"freshnessSeconds": 30}));
+    set(json!({"retrySeconds": 8}));
+    let cleared = set(json!({"freshnessSeconds": null}));
+    assert_eq!(
+        cleared["refreshPolicy"],
+        json!({"freshnessSeconds": 120, "retrySeconds": 8})
+    );
+    assert_eq!(
+        cleared["refreshOverrides"],
+        json!({"freshnessSeconds": null, "retrySeconds": 8})
+    );
+    let cleared = set(json!({"retrySeconds": null}));
+    assert_eq!(cleared["refreshPolicy"], initial["refreshDefaults"]);
+    let explicit = set(json!({"freshnessSeconds": 0}));
+    assert_eq!(explicit["refreshPolicy"]["freshnessSeconds"], 0);
+    drop(dashboard);
+
+    let dashboard = Dashboard::start_in(directory, "");
+    assert_eq!(
+        dashboard.get("/api/providers")["refreshOverrides"],
+        json!({"freshnessSeconds": 0, "retrySeconds": null})
+    );
+}
