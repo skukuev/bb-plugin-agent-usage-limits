@@ -25,47 +25,46 @@ export default function activate(bb: BbPluginApi) {
   const forward = async (path: string, options?: RequestInit) =>
     dashboardResponse(await request(path, options));
 
-  const routes = {
-    "/api/limits": "/api/limits",
-    "/api/providers": "/api/providers",
-    "/api/limits/codex": "/api/limits/codex",
-    "/api/limits/kimi": "/api/limits/kimi",
-    "/api/limits/agy": "/api/limits/agy",
-  };
+  const routes = ["/api/limits", "/api/providers", "/api/limits/codex", "/api/limits/kimi", "/api/limits/agy"];
 
-  for (const [path, upstreamPath] of Object.entries(routes)) {
-    bb.http.route("GET", path, async () => {
+  for (const path of routes) {
+    bb.http.route("GET", path, async (context) => {
+      const mode = context.req.query("mode");
+      const suffix = path.startsWith("/api/limits/") && (mode === "automatic" || mode === "retry")
+        ? `?mode=${mode}` : "";
       try {
-        return await forward(upstreamPath);
+        return await forward(path + suffix);
       } catch {
         return jsonError(503, "Сервер дашборда недоступен.");
       }
     });
   }
 
-  bb.http.route("POST", "/api/providers", async (context) => {
-    const fetchSite = context.req.header("Sec-Fetch-Site");
-    if (fetchSite && fetchSite !== "same-origin") {
-      return jsonError(403, "Откройте дашборд для переключения адаптеров.");
-    }
-    let body: string;
-    try {
-      body = await context.req.text();
-      const payload = JSON.parse(body);
-      if (typeof payload !== "object" || payload === null) throw new Error();
-    } catch {
-      return jsonError(400, "Некорректный запрос переключения адаптера.");
-    }
-    try {
-      return await forward("/api/providers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body,
-      });
-    } catch {
-      return jsonError(503, "Сервер дашборда недоступен. Повторите переключение адаптера.");
-    }
-  });
+  for (const path of ["/api/providers", "/api/refresh-policy"]) {
+    bb.http.route("POST", path, async (context) => {
+      const fetchSite = context.req.header("Sec-Fetch-Site");
+      if (fetchSite && fetchSite !== "same-origin") {
+        return jsonError(403, "Откройте настройки плагина для изменения параметров.");
+      }
+      let body: string;
+      try {
+        body = await context.req.text();
+        const payload = JSON.parse(body);
+        if (typeof payload !== "object" || payload === null) throw new Error();
+      } catch {
+        return jsonError(400, "Некорректный запрос изменения настроек.");
+      }
+      try {
+        return await forward(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+      } catch {
+        return jsonError(503, "Сервер дашборда недоступен. Повторите изменение настроек.");
+      }
+    });
+  }
 
   bb.http.route("POST", "/api/reset", async (context) => {
     const key = context.req.header("X-Codex-Reset-Id");

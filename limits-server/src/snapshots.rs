@@ -1,16 +1,19 @@
-use crate::{process, providers};
+use crate::providers::PROVIDERS;
+use crate::state_files::{read_json, write_json};
+use crate::{
+    process, providers,
+    settings::{RefreshPolicy, Settings},
+};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::Instant;
 
-pub const PROVIDERS: [(&str, &str); 3] = [
-    ("codex", "Codex"),
-    ("kimi", "Kimi Code"),
-    ("agy", "Antigravity"),
-];
-
-pub fn index(id: &str) -> Option<usize> {
-    PROVIDERS.iter().position(|(known, _)| *known == id)
+#[derive(Clone, Copy)]
+pub enum RefreshMode {
+    Manual,
+    Automatic,
+    Retry,
 }
 
 pub struct Snapshots {
@@ -29,11 +32,12 @@ struct State {
     running: Option<Arc<process::Cancellation>>,
     saved: Value,
     current: Value,
+    failed_at: Option<Instant>,
 }
 
 impl Snapshots {
     pub fn new(dir: &Path) -> Self {
-        let settings = read_json(&dir.join("provider-settings.json"));
+        let settings = Settings::new(dir).providers();
         Self {
             slots: PROVIDERS.map(|(id, _)| {
                 let file = dir.join(format!("snapshot-{id}.json"));
@@ -45,6 +49,7 @@ impl Snapshots {
                         generation: 0,
                         running: None,
                         current: saved.clone(),
+                        failed_at: None,
                         saved,
                     }),
                     complete: Condvar::new(),
@@ -53,9 +58,9 @@ impl Snapshots {
         }
     }
 
-    pub fn current(&self, index: usize) -> Value {
+    pub fn current(&self, index: usize, policy: RefreshPolicy) -> Value {
         let state = self.slots[index].state.lock().unwrap();
-        response(index, &state)
+        status(index, &state, policy)
     }
 
     pub fn set_enabled(&self, index: usize, enabled: bool) {
@@ -68,6 +73,7 @@ impl Snapshots {
                 active.cancel();
             }
             state.current = state.saved.clone();
+            state.failed_at = None;
             slot.complete.notify_all();
         }
     }
@@ -78,12 +84,12 @@ impl Snapshots {
         }
     }
 
-    pub fn refresh(&self, index: usize) -> Value {
+    pub fn refresh(&self, index: usize, mode: RefreshMode, policy: RefreshPolicy) -> Value {
         let slot = &self.slots[index];
         let (id, name) = PROVIDERS[index];
         let mut state = slot.state.lock().unwrap();
-        if !state.enabled {
-            return response(index, &state);
+        if !state.enabled || (matches!(mode, RefreshMode::Retry) && state.failed_at.is_none()) {
+            return status(index, &state, policy);
         }
         let generation = state.generation;
         if state.running.is_some() {
@@ -93,7 +99,12 @@ impl Snapshots {
                     state.running.is_some() && state.generation == generation
                 })
                 .unwrap();
-            return response(index, &state);
+            return status(index, &state, policy);
+        }
+        if !matches!(mode, RefreshMode::Manual)
+            && !policy.automatic_due(state.failed_at, state.saved["updatedAt"].as_str())
+        {
+            return status(index, &state, policy);
         }
         let active = Arc::new(process::Cancellation::default());
         state.running = Some(active.clone());
@@ -114,7 +125,7 @@ impl Snapshots {
         let latest = process::with_cancellation(active, || providers::read(id, name, &observed));
         let mut state = slot.state.lock().unwrap();
         if state.generation != generation {
-            return response(index, &state);
+            return status(index, &state, policy);
         }
         state.running = None;
         let incomplete = ["email", "plan"].into_iter().any(|field| {
@@ -130,16 +141,35 @@ impl Snapshots {
                 state.saved = latest;
             } else {
                 state.current = error(state.saved.clone(), json!("Не удалось сохранить снимок."));
+                state.failed_at = Some(Instant::now());
                 slot.complete.notify_all();
-                return response(index, &state);
+                return status(index, &state, policy);
             }
             state.current = state.saved.clone();
+            state.failed_at = None;
         } else {
             state.current = error(state.saved.clone(), failure);
+            state.failed_at = Some(Instant::now());
         }
         slot.complete.notify_all();
-        response(index, &state)
+        status(index, &state, policy)
     }
+}
+
+fn status(index: usize, state: &State, policy: RefreshPolicy) -> Value {
+    let mut value = response(index, state);
+    if state.enabled {
+        value["automaticRefreshDue"] = json!(
+            state.running.is_some()
+                || policy.automatic_due(state.failed_at, state.saved["updatedAt"].as_str())
+        );
+        if state.running.is_none() {
+            if let Some(delay) = policy.retry_delay(state.failed_at) {
+                value["retryInMs"] = json!(delay.as_nanos().div_ceil(1_000_000) as u64);
+            }
+        }
+    }
+    value
 }
 
 fn response(index: usize, state: &State) -> Value {
@@ -158,19 +188,4 @@ fn response(index: usize, state: &State) -> Value {
 fn error(mut saved: Value, message: Value) -> Value {
     saved["error"] = message;
     saved
-}
-
-fn read_json(path: &Path) -> Value {
-    std::fs::read(path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .filter(Value::is_object)
-        .unwrap_or_default()
-}
-
-pub fn write_json(path: &Path, value: &Value) -> std::io::Result<()> {
-    let mut pending = tempfile::NamedTempFile::new_in(path.parent().expect("state directory"))?;
-    serde_json::to_writer(&mut pending, value)?;
-    pending.persist(path)?;
-    Ok(())
 }

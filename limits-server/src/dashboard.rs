@@ -1,9 +1,15 @@
 use crate::process::Result;
-use crate::{adapters::codex, process, snapshots};
+use crate::providers::{self, PROVIDERS};
+use crate::{
+    adapters::codex,
+    process,
+    settings::{RefreshPolicy, Settings},
+    snapshots,
+};
 use serde_json::{json, Value};
-use snapshots::{Snapshots, PROVIDERS};
+use snapshots::{RefreshMode, Snapshots};
 use std::io::{self, Read};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -19,7 +25,7 @@ pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
         stop.store(true, Ordering::Release);
     });
     let dashboard = Dashboard {
-        settings: state_dir.join("provider-settings.json"),
+        settings: Settings::new(state_dir),
         lock: Mutex::new(()),
         snapshots: Snapshots::new(state_dir),
     };
@@ -35,29 +41,42 @@ pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
 }
 
 struct Dashboard {
-    settings: PathBuf,
+    settings: Settings,
     lock: Mutex<()>,
     snapshots: Snapshots,
 }
 
 impl Dashboard {
     fn respond(&self, mut request: Request) {
-        let path = request.url().split('?').next().unwrap_or("").to_owned();
+        let (path, query) = request.url().split_once('?').unwrap_or((request.url(), ""));
+        let mode = match query {
+            "mode=automatic" => RefreshMode::Automatic,
+            "mode=retry" => RefreshMode::Retry,
+            _ => RefreshMode::Manual,
+        };
+        let path = path.to_owned();
         let method = request.method().clone();
         let (status, content_type, body) = match (&method, path.as_str()) {
             (Method::Get | Method::Head, "/api/health") => {
                 json_response(200, json!({"status": "ok", "backend": "rust"}))
             }
             (Method::Get, "/api/limits") => json_response(200, self.limits()),
-            (Method::Get, "/api/providers") => json_response(
-                200,
-                json!({
-                    "providers": (0..PROVIDERS.len()).map(|index| self.snapshots.current(index)).collect::<Vec<_>>(),
-                }),
-            ),
+            (Method::Get, "/api/providers") => {
+                let policy = self.settings.policy();
+                json_response(
+                    200,
+                    json!({
+                        "providers": (0..PROVIDERS.len()).map(|index| self.snapshots.current(index, policy)).collect::<Vec<_>>(),
+                        "refreshPolicy": policy.json(),
+                    }),
+                )
+            }
             (Method::Get, path) if path.starts_with("/api/limits/") => {
-                match snapshots::index(path.trim_start_matches("/api/limits/")) {
-                    Some(index) => json_response(200, self.snapshots.refresh(index)),
+                match providers::index(path.trim_start_matches("/api/limits/")) {
+                    Some(index) => json_response(
+                        200,
+                        self.snapshots.refresh(index, mode, self.settings.policy()),
+                    ),
                     None => error(404, "Провайдер не найден."),
                 }
             }
@@ -66,7 +85,8 @@ impl Dashboard {
                 error(403, "Откройте дашборд для выполнения этого действия.")
             }
             (Method::Post, "/api/providers") => self.toggle(&mut request),
-            (Method::Post, "/api/reset") if self.settings()["codex"] == false => {
+            (Method::Post, "/api/refresh-policy") => self.update_policy(&mut request),
+            (Method::Post, "/api/reset") if self.settings.providers()["codex"] == false => {
                 error(409, "Адаптер Codex отключён.")
             }
             (Method::Post, "/api/reset") => reset(&request),
@@ -83,25 +103,15 @@ impl Dashboard {
         let _ = request.respond(response);
     }
 
-    fn settings(&self) -> Value {
-        let saved: Value = std::fs::read(&self.settings)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        Value::Object(
-            PROVIDERS
-                .into_iter()
-                .map(|(id, _)| (id.into(), json!(saved[id] != false)))
-                .collect(),
-        )
-    }
-
     fn limits(&self) -> Value {
+        let policy = self.settings.policy();
         let providers = std::thread::scope(|scope| {
             let jobs: Vec<_> = PROVIDERS
                 .iter()
                 .enumerate()
-                .map(|(index, _)| scope.spawn(move || self.snapshots.refresh(index)))
+                .map(|(index, _)| {
+                    scope.spawn(move || self.snapshots.refresh(index, RefreshMode::Manual, policy))
+                })
                 .collect();
             jobs.into_iter()
                 .map(|job| job.join().expect("provider thread"))
@@ -111,14 +121,7 @@ impl Dashboard {
     }
 
     fn toggle(&self, request: &mut Request) -> Reply {
-        let mut body = Vec::new();
-        let payload = request
-            .as_reader()
-            .take(4097)
-            .read_to_end(&mut body)
-            .ok()
-            .filter(|size| *size <= 4096)
-            .and_then(|_| serde_json::from_slice::<Value>(&body).ok());
+        let payload = payload(request);
         let Some((id, enabled)) = payload
             .as_ref()
             .and_then(|data| Some((data["id"].as_str()?, data["enabled"].as_bool()?)))
@@ -127,15 +130,38 @@ impl Dashboard {
             return error(400, "Некорректный запрос переключения адаптера.");
         };
         let _guard = self.lock.lock().expect("settings lock");
-        let mut settings = self.settings();
-        settings[id] = json!(enabled);
-        if snapshots::write_json(&self.settings, &settings).is_err() {
+        if self.settings.set(id, json!(enabled)).is_err() {
             return error(500, "Не удалось сохранить настройки адаптеров.");
         }
         self.snapshots
-            .set_enabled(snapshots::index(id).expect("validated provider"), enabled);
-        json_response(200, json!({"providers": settings}))
+            .set_enabled(providers::index(id).expect("validated provider"), enabled);
+        json_response(200, json!({"providers": self.settings.providers()}))
     }
+
+    fn update_policy(&self, request: &mut Request) -> Reply {
+        let Some(policy) = payload(request).as_ref().and_then(RefreshPolicy::parse) else {
+            return error(
+                400,
+                "Введите целое неотрицательное число секунд для каждого интервала.",
+            );
+        };
+        let _guard = self.lock.lock().expect("settings lock");
+        if self.settings.set("refreshPolicy", policy.json()).is_err() {
+            return error(500, "Не удалось сохранить интервалы обновления.");
+        }
+        json_response(200, json!({"refreshPolicy": policy.json()}))
+    }
+}
+
+fn payload(request: &mut Request) -> Option<Value> {
+    let mut body = Vec::new();
+    request
+        .as_reader()
+        .take(4097)
+        .read_to_end(&mut body)
+        .ok()
+        .filter(|size| *size <= 4096)?;
+    serde_json::from_slice(&body).ok()
 }
 
 fn reset(request: &Request) -> Reply {

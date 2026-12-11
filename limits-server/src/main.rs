@@ -3,7 +3,9 @@ use adapters::{agy, codex};
 mod dashboard;
 mod process;
 mod providers;
+mod settings;
 mod snapshots;
+mod state_files;
 
 use std::process::ExitCode;
 

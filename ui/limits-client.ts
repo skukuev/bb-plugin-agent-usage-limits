@@ -8,10 +8,17 @@ export type LimitWindow = {
   codeUsedPercent?: number;
 };
 
+export type RefreshPolicy = {
+  freshnessSeconds: number;
+  retrySeconds: number;
+};
+
 export type Provider = {
   id: string;
   name: string;
   enabled: boolean;
+  automaticRefreshDue?: boolean;
+  retryInMs?: number;
   account?: { email?: string; plan?: string };
   limits?: { name: string; windows: LimitWindow[] }[];
   accountError?: string;

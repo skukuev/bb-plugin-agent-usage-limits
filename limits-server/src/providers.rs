@@ -4,6 +4,16 @@ use crate::{
 };
 use serde_json::{json, Value};
 
+pub const PROVIDERS: [(&str, &str); 3] = [
+    ("codex", "Codex"),
+    ("kimi", "Kimi Code"),
+    ("agy", "Antigravity"),
+];
+
+pub fn index(id: &str) -> Option<usize> {
+    PROVIDERS.iter().position(|(known, _)| *known == id)
+}
+
 pub fn read(id: &str, name: &str, observed: &dyn Fn(&str)) -> Value {
     let result = match id {
         "codex" => {

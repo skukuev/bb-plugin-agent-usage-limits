@@ -11,18 +11,38 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
   useEffect(() => {
     const lifetime = new AbortController();
     const attempts = new Map<string, AbortController>();
+    const retries = new Map<string, number>();
     let visibility = new Map<string, boolean>();
     let listing = false;
 
-    async function refresh(id: string) {
+    function clearRetry(id: string) {
+      window.clearTimeout(retries.get(id));
+      retries.delete(id);
+    }
+
+    function scheduleRetry(provider: Provider) {
+      clearRetry(provider.id);
+      if (!provider.enabled || provider.retryInMs == null || attempts.has(provider.id)) return;
+      const timer = window.setTimeout(() => {
+        retries.delete(provider.id);
+        if (!document.hidden) void refresh(provider.id, "retry");
+      }, Math.min(provider.retryInMs, 2_147_483_647));
+      retries.set(provider.id, timer);
+    }
+
+    async function refresh(id: string, mode?: "automatic" | "retry") {
       if (attempts.has(id) || visibility.get(id) !== true) return;
+      clearRetry(id);
       const attempt = new AbortController();
       attempts.set(id, attempt);
       setPending(new Set(attempts.keys()));
+      let updated: Provider | undefined;
       try {
-        const updated = await request<Provider>(`limits/${encodeURIComponent(id)}`, { signal: attempt.signal });
+        const suffix = mode ? `?mode=${mode}` : "";
+        updated = await request<Provider>(`limits/${encodeURIComponent(id)}${suffix}`, { signal: attempt.signal });
+        const result = updated;
         if (!attempt.signal.aborted) {
-          setProviders((current) => current?.map((provider) => provider.id === id ? updated : provider));
+          setProviders((current) => current?.map((provider) => provider.id === id ? result : provider));
         }
       } catch (error) {
         if (!attempt.signal.aborted) {
@@ -31,7 +51,10 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
         }
       } finally {
         if (attempts.get(id) === attempt) attempts.delete(id);
-        if (!lifetime.signal.aborted) setPending(new Set(attempts.keys()));
+        if (!lifetime.signal.aborted) {
+          if (updated && !attempt.signal.aborted) scheduleRetry(updated);
+          setPending(new Set(attempts.keys()));
+        }
       }
     }
 
@@ -42,6 +65,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
         const { providers } = await request<{ providers: Provider[] }>("providers", { signal: lifetime.signal });
         if (lifetime.signal.aborted) return;
         const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
+        const previousVisibility = visibility;
         visibility = new Map(providers.map((provider) => [provider.id, provider.enabled]));
         for (const [id, attempt] of attempts) {
           if (!visibility.get(id)) {
@@ -54,7 +78,11 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
           return previous && previous.enabled === provider.enabled && attempts.has(provider.id) ? previous : provider;
         }));
         setError("");
-        for (const provider of changed) void refresh(provider.id);
+        for (const provider of providers) scheduleRetry(provider);
+        for (const provider of changed) {
+          if (previousVisibility.has(provider.id)) void refresh(provider.id);
+          else if (provider.automaticRefreshDue) void refresh(provider.id, "automatic");
+        }
       } catch (error) {
         if (!lifetime.signal.aborted) setError(message(error));
       } finally {
@@ -69,6 +97,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
       window.clearInterval(timer);
       lifetime.abort();
       attempts.forEach((attempt) => attempt.abort());
+      retries.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 

@@ -267,3 +267,90 @@ fn waits_for_antigravity_tariff_after_the_initial_email() {
     assert_eq!(provider["account"]["plan"], "Pro");
     assert!(provider["accountError"].is_null());
 }
+
+#[test]
+fn automatic_open_reuses_fresh_snapshots_and_manual_refresh_bypasses_the_policy() {
+    let dashboard = Dashboard::start("");
+    assert_eq!(
+        dashboard.get("/api/providers")["refreshPolicy"],
+        json!({
+            "freshnessSeconds": 120, "retrySeconds": 0
+        })
+    );
+    let fresh = dashboard.get("/api/limits/codex?mode=automatic");
+    assert!(fresh["updatedAt"].is_string());
+
+    dashboard.mode("error");
+    let reopened = dashboard.get("/api/limits/codex?mode=automatic");
+    assert_eq!(reopened["updatedAt"], fresh["updatedAt"]);
+    assert!(reopened["error"].is_null());
+
+    let manual = dashboard.get("/api/limits/codex");
+    assert!(manual["error"].is_string());
+    assert_eq!(manual["updatedAt"], fresh["updatedAt"]);
+}
+
+#[test]
+fn retry_is_disabled_by_default_and_respects_the_configured_delay() {
+    let dashboard = Dashboard::start("error");
+    let failed = dashboard.get("/api/limits/codex?mode=automatic");
+    assert!(failed["error"].is_string());
+    assert!(failed["retryInMs"].is_null());
+
+    dashboard.mode("");
+    assert!(dashboard.get("/api/limits/codex?mode=automatic")["error"].is_string());
+    assert!(dashboard.get("/api/limits/codex?mode=retry")["error"].is_string());
+
+    dashboard
+        .agent
+        .post(&format!("{}/api/refresh-policy", dashboard.origin))
+        .send_json(json!({"freshnessSeconds": 120, "retrySeconds": 2}))
+        .unwrap();
+    let early = dashboard.get("/api/limits/codex?mode=retry");
+    assert!(early["error"].is_string());
+    let remaining = early["retryInMs"].as_u64().unwrap();
+    assert!(remaining > 0 && remaining <= 2_000);
+    std::thread::sleep(Duration::from_millis(remaining + 25));
+    let retried = dashboard.get("/api/limits/codex?mode=retry");
+    assert!(retried["error"].is_null());
+    assert_eq!(retried["account"]["plan"], "plus");
+    assert!(retried["retryInMs"].is_null());
+    assert_eq!(
+        dashboard.get("/api/limits/codex?mode=retry")["updatedAt"],
+        retried["updatedAt"]
+    );
+}
+
+#[test]
+fn refresh_intervals_persist_alongside_provider_switches() {
+    let directory = std::sync::Arc::new(tempfile::tempdir().unwrap());
+    let dashboard = Dashboard::start_in(directory.clone(), "");
+    dashboard.get("/api/limits/codex?mode=automatic");
+    let policy = json!({"freshnessSeconds": 0, "retrySeconds": 7});
+    let settings = format!("{}/api/refresh-policy", dashboard.origin);
+    assert!(matches!(
+        dashboard
+            .agent
+            .post(&settings)
+            .send_json(json!({"freshnessSeconds": 120, "retrySeconds": -1})),
+        Err(ureq::Error::Status(400, _))
+    ));
+    dashboard
+        .agent
+        .post(&settings)
+        .send_json(policy.clone())
+        .unwrap();
+    dashboard.mode("error");
+    assert!(dashboard.get("/api/limits/codex?mode=automatic")["error"].is_string());
+    dashboard
+        .agent
+        .post(&format!("{}/api/providers", dashboard.origin))
+        .send_json(json!({"id": "agy", "enabled": false}))
+        .unwrap();
+    drop(dashboard);
+
+    let dashboard = Dashboard::start_in(directory, "");
+    let restored = dashboard.get("/api/providers");
+    assert_eq!(restored["refreshPolicy"], policy);
+    assert_eq!(restored["providers"][2]["enabled"], false);
+}
