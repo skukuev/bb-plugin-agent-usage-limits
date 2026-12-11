@@ -27,8 +27,9 @@ Rust-сервер читает профиль, квоты и кредиты Code
 | [`limits-server/`](limits-server/) | Rust-сервер, опрос провайдеров, настройки и хранение снимков. Интеграции с CLI находятся в [`src/adapters/`](limits-server/src/adapters/). |
 | [`limits-server/tests/`](limits-server/tests/) | Интеграционные тесты и [подставные CLI](limits-server/tests/fixtures/) для проверок без сети провайдеров. |
 | [`docs/`](docs/) | Принятые [ADR](docs/adr/) и [словарь плагина](docs/GLOSSARY.md). |
+| `dist/` | Результат `bb plugin build .`: интерфейс (`app.js`, `app.css`), входной модуль интеграции с BB (`server.js`) и метаданные сборки. BB загружает эти файлы при установке и перезагрузке плагина. Каталог исключён из Git. |
 
-В корне плагина находятся манифест BB и конфигурация TypeScript. Сборка BB создаёт `dist/`, Cargo создаёт `limits-server/target/`, а действующий экземпляр хранит `provider-settings.json` и `snapshot-*.json` рядом с манифестом.
+В корне плагина находятся манифест BB и конфигурация TypeScript. Cargo помещает бинарник Rust-сервера в `limits-server/target/release/`. Действующий экземпляр хранит `provider-settings.json` и `snapshot-*.json` рядом с манифестом.
 
 ## Требования
 
