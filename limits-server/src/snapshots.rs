@@ -13,6 +13,7 @@ use std::time::Instant;
 pub enum RefreshMode {
     Manual,
     Automatic,
+    Periodic,
     Retry,
 }
 
@@ -88,7 +89,12 @@ impl Snapshots {
         let slot = &self.slots[index];
         let (id, name) = PROVIDERS[index];
         let mut state = slot.state.lock().unwrap();
-        if !state.enabled || (matches!(mode, RefreshMode::Retry) && state.failed_at.is_none()) {
+        let allowed = match mode {
+            RefreshMode::Periodic => policy.freshness_seconds > 0 && state.failed_at.is_none(),
+            RefreshMode::Retry => state.failed_at.is_some(),
+            _ => true,
+        };
+        if !state.enabled || !allowed {
             return status(index, &state, policy);
         }
         let generation = state.generation;

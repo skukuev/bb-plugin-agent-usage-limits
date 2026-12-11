@@ -30,7 +30,7 @@ export default function activate(bb: BbPluginApi) {
   for (const path of routes) {
     bb.http.route("GET", path, async (context) => {
       const mode = context.req.query("mode");
-      const suffix = path.startsWith("/api/limits/") && (mode === "automatic" || mode === "retry")
+      const suffix = path.startsWith("/api/limits/") && (mode === "automatic" || mode === "periodic" || mode === "retry")
         ? `?mode=${mode}` : "";
       try {
         return await forward(path + suffix);
