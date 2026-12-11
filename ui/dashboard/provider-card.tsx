@@ -44,7 +44,7 @@ function Window({ window }: { window: LimitWindow }) {
 const resetOutcomes: Record<string, string> = {
   reset: "Сброс применён.",
   alreadyRedeemed: "Этот сброс уже был применён.",
-  nothingToReset: "Сейчас нет окна, которое можно сбросить досрочно.",
+  nothingToReset: "Сейчас нет лимитов для сброса.",
   noCredit: "Доступные сбросы закончились.",
 };
 
@@ -55,7 +55,7 @@ function Reset({ provider, refresh }: { provider: Provider; refresh: () => void 
   const resets = provider.resets;
 
   async function reset() {
-    if (!key && !window.confirm("Использовать один доступный досрочный сброс лимитов Codex?")) return;
+    if (!key && !window.confirm("Сбросить лимиты Codex?")) return;
     const id = key ?? crypto.randomUUID();
     setKey(id);
     setResetting(true);
@@ -77,13 +77,13 @@ function Reset({ provider, refresh }: { provider: Provider; refresh: () => void 
 
   return (
     <div className="space-y-1 text-sm">
-      {resets && <p>Доступно досрочных сбросов: {resets.availableCount}</p>}
-      {resets?.credits.map((credit, index) => (
-        <p key={index} className="text-muted-foreground">Срок действия кредита {date(credit.expiresAt)}</p>
+      {resets && <p>Доступно сбросов: {resets.availableCount}</p>}
+      {resets?.credits.map((reset, index) => (
+        <p key={index} className="text-muted-foreground">Срок действия: {date(reset.expiresAt)}</p>
       ))}
       {(key || (resets != null && resets.availableCount > 0)) && (
         <button type="button" className={buttonClass} disabled={resetting || (!key && !!provider.error)} onClick={() => void reset()}>
-          {resetting ? "Выполняется сброс" : key ? "Повторить запрос сброса" : "Сбросить досрочно"}
+          {resetting ? "Выполняется сброс" : "Сбросить"}
         </button>
       )}
       {status && <p role="status">{status}</p>}
