@@ -1,11 +1,9 @@
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { registerWorker } from "./worker";
+import { registerWorker } from "./limits-process";
 
-const dir = dirname(fileURLToPath(import.meta.url));
-const pluginDir = existsSync(join(dir, "package.json")) ? dir : join(dir, "..");
+const pluginDir = fileURLToPath(new URL("../", import.meta.url));
+
 function dashboardResponse(response: Response) {
   return new Response(response.body, {
     status: response.status,

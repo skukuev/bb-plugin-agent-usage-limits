@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { buttonClass, request, type LimitWindow, type Provider } from "../lib/provider-limits";
+import { buttonClass, request, type LimitWindow, type Provider } from "../limits-client";
 
 const dateFormat = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyle: "short" });
 const percentFormat = new Intl.NumberFormat("ru", { style: "percent", maximumFractionDigits: 1 });

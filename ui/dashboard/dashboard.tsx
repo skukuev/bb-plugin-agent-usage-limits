@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { buttonClass, message, request, type Provider } from "../lib/provider-limits";
+import { buttonClass, message, request, type Provider } from "../limits-client";
 import { ProviderCard } from "./provider-card";
 
 export function Dashboard({ openSettings }: { openSettings: () => void }) {

@@ -1,7 +1,6 @@
-mod agy;
-mod codex;
+mod adapters;
+use adapters::{agy, codex};
 mod dashboard;
-mod kimi;
 mod process;
 mod providers;
 mod snapshots;

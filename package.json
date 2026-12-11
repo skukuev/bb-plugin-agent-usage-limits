@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-provider-limits",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
@@ -12,8 +12,8 @@
     "branding": {
       "icon": "ChartColumn"
     },
-    "server": "./server.ts",
-    "app": "./app.tsx"
+    "server": "./bb-integration/server.ts",
+    "app": "./ui/index.tsx"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

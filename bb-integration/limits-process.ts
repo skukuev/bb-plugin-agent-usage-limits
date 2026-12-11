@@ -9,7 +9,7 @@ export function registerWorker(bb: BbPluginApi, pluginDir: string) {
   bb.background.service("dashboard", {
     async start(signal) {
       if (signal.aborted) return;
-      const executable = join(pluginDir, "rust", "target", "release", "provider-limits-worker");
+      const executable = join(pluginDir, "limits-server", "target", "release", "provider-limits-worker");
       const child = experimental_spawnHostProcess(
         executable, ["serve", "--port", "0", "--state-dir", pluginDir],
         { cwd: pluginDir, stdio: ["pipe", "pipe", "inherit"] },

@@ -1,5 +1,5 @@
 use crate::process::Result;
-use crate::{codex, process, snapshots};
+use crate::{adapters::codex, process, snapshots};
 use serde_json::{json, Value};
 use snapshots::{Snapshots, PROVIDERS};
 use std::io::{self, Read};

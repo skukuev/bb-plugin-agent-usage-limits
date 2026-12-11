@@ -18,6 +18,18 @@ Rust-сервер читает профиль, квоты и кредиты Code
 
 Согласованные требования описаны в [ADR дашборда](docs/adr/0001-provider-limits-dashboard.md). Источники и поддерживаемые данные описаны в ADR [Codex](docs/adr/0002-codex-limits-adapter.md), [Kimi Code](docs/adr/0003-kimi-limits-adapter.md) и [Antigravity](docs/adr/0004-antigravity-limits-adapter.md).
 
+### Структура плагина
+
+| Каталог | Содержимое |
+| --- | --- |
+| [`ui/`](ui/) | Точки входа интерфейса BB, [дашборд](ui/dashboard/), [настройки](ui/settings/) и клиент сервера лимитов. |
+| [`bb-integration/`](bb-integration/) | Регистрация HTTP-маршрутов в BB и управление процессом сервера. |
+| [`limits-server/`](limits-server/) | Rust-сервер, опрос провайдеров, настройки и хранение снимков. Интеграции с CLI находятся в [`src/adapters/`](limits-server/src/adapters/). |
+| [`limits-server/tests/`](limits-server/tests/) | Интеграционные тесты и [подставные CLI](limits-server/tests/fixtures/) для проверок без сети провайдеров. |
+| [`docs/`](docs/) | Принятые [ADR](docs/adr/) и [словарь плагина](docs/GLOSSARY.md). |
+
+В корне плагина находятся манифест BB и конфигурация TypeScript. Сборка BB создаёт `dist/`, Cargo создаёт `limits-server/target/`, а действующий экземпляр хранит `provider-settings.json` и `snapshot-*.json` рядом с манифестом.
+
 ## Требования
 
 - BB 0.52 или новее с Plugin SDK 0.6.255 или новее.
@@ -38,7 +50,7 @@ Rust-сервер читает профиль, квоты и кредиты Code
 ```sh
 cd bb-plugin-provider-limits
 npm ci --include=dev
-cargo build --locked --release --manifest-path rust/Cargo.toml
+cargo build --locked --release --manifest-path limits-server/Cargo.toml
 bb plugin build .
 bb plugin install .
 ```
@@ -53,7 +65,7 @@ BB запускает Rust-сервер при загрузке плагина �
 
 ```sh
 npm exec -- tsc --noEmit
-cargo test --locked --manifest-path rust/Cargo.toml
+cargo test --locked --manifest-path limits-server/Cargo.toml
 bb plugin list
 ```
 

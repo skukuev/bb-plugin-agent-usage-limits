@@ -1,7 +1,7 @@
 import { definePluginApp, useBbNavigate } from "@get-bb/plugin-sdk/app";
-import { ProviderSettings } from "./components/provider-settings";
-import { Dashboard } from "./components/dashboard";
-import { bb } from "./package.json";
+import { ProviderSettings } from "./settings/provider-settings";
+import { Dashboard } from "./dashboard/dashboard";
+import { bb } from "../package.json";
 
 function DashboardPanel() {
   const navigate = useBbNavigate();

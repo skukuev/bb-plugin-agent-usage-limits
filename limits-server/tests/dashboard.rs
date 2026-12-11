@@ -18,7 +18,12 @@ impl Dashboard {
     fn start_in(directory: std::sync::Arc<tempfile::TempDir>, mode: &str) -> Self {
         let mode_file = directory.path().join("fixture-mode");
         std::fs::write(&mode_file, mode).unwrap();
-        let fixture = |name| format!("{}/../tests/fake-{name}.cjs", env!("CARGO_MANIFEST_DIR"));
+        let fixture = |name| {
+            format!(
+                "{}/tests/fixtures/fake-{name}.cjs",
+                env!("CARGO_MANIFEST_DIR")
+            )
+        };
         let mut child = Command::new(env!("CARGO_BIN_EXE_provider-limits-worker"))
             .args(["serve", "--port", "0", "--state-dir"])
             .arg(directory.path())

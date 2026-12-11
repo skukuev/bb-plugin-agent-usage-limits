@@ -7,7 +7,7 @@ fn read(mode: &str) -> Output {
             "codex-read",
             "--cli",
             "node",
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/fake-codex.cjs"),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fake-codex.cjs"),
         ])
         .env("PROVIDER_LIMITS_FIXTURE_MODE", mode)
         .stdin(Stdio::null())

@@ -1,4 +1,7 @@
-use crate::{agy, codex, kimi, process};
+use crate::{
+    adapters::{agy, codex, kimi},
+    process,
+};
 use serde_json::{json, Value};
 
 pub fn read(id: &str, name: &str, observed: &dyn Fn(&str)) -> Value {

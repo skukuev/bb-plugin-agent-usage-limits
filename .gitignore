@@ -1,8 +1,5 @@
 dist/
 node_modules/
-__pycache__/
-*.pyc
-.venv/
 .env
 .env.*
 provider-settings.json

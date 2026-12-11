@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { message, request, type Provider } from "../lib/provider-limits";
+import { message, request, type Provider } from "../limits-client";
 
 export function ProviderSettings() {
   const [providers, setProviders] = useState<Provider[]>();
