@@ -21,6 +21,8 @@
 
 Для Antigravity плагин читает квоты из [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/). Почту и тариф он получает из полей `email` и `plan_tier` [строки состояния CLI](https://antigravity.google/docs/cli/statusline/). Для этого плагин запускает короткую сессию в псевдотерминале с настройкой на один запуск. Если CLI не сообщает тариф, дашборд всё равно показывает квоты.
 
+Согласованные требования к рефакторингу описаны в [ADR дашборда](../docs/adr/0001-provider-limits-dashboard.md).
+
 ## Требования
 
 - BB 0.50 или новее с Plugin SDK 0.6.157 или новее.
