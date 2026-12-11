@@ -1,0 +1,38 @@
+export type LimitWindow = {
+  durationMins?: number;
+  label?: string;
+  remainingPercent?: number;
+  usedPercent?: number;
+  remainingCount?: number;
+  resetsAt?: number | string | null;
+  codeUsedPercent?: number;
+};
+
+export type Provider = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  account?: { email?: string; plan?: string };
+  limits?: { name: string; windows: LimitWindow[] }[];
+  accountError?: string;
+  error?: string;
+  updatedAt?: string;
+  resets?: { availableCount: number; credits: { expiresAt?: number | string }[] };
+};
+
+export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/v1/plugins/provider-limits/http/api/${path}`, {
+    cache: "no-store",
+    ...options,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Данные недоступны.");
+  return result as T;
+}
+
+export function message(error: unknown) {
+  return error instanceof Error ? error.message : "Данные недоступны.";
+}
+
+export const buttonClass =
+  "rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-50";

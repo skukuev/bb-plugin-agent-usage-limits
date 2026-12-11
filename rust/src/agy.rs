@@ -6,7 +6,12 @@ use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-pub fn read() -> Result<Value> {
+pub fn read(observed: &dyn Fn(&str)) -> Result<Value> {
+    let account = read_profile().unwrap_or_else(|_| json!({}));
+    process::check_cancelled()?;
+    if let Some(email) = account["email"].as_str() {
+        observed(email);
+    }
     let (success, output) = process::capture(
         Command::new(process::cli("agy"))
             .args(["usage", "--json"])
@@ -21,10 +26,12 @@ pub fn read() -> Result<Value> {
         .as_array()
         .ok_or("Antigravity CLI не вернул группы лимитов.")?;
     let limits: Vec<_> = groups.iter().filter_map(quota_group).collect();
-    let account = read_profile().unwrap_or_else(|_| json!({}));
-    let account_error = account["plan"]
-        .is_null()
-        .then_some("Antigravity CLI не сообщил тариф.");
+    let account_error = match (account["email"].is_string(), account["plan"].is_string()) {
+        (true, true) => None,
+        (true, false) => Some("Antigravity CLI не сообщил тариф."),
+        (false, true) => Some("Antigravity CLI не сообщил почту."),
+        (false, false) => Some("Antigravity CLI не сообщил почту и тариф."),
+    };
     Ok(json!({"account": account, "accountError": account_error, "limits": limits}))
 }
 
@@ -34,11 +41,11 @@ fn quota_group(group: &Value) -> Option<Value> {
         .iter()
         .filter_map(|bucket| {
             let label = match bucket["window"].as_str() {
-                Some("weekly") => "Недельный лимит",
-                Some("five_hour") => "Окно · 5 ч",
-                _ => bucket["name"].as_str().unwrap_or("Лимит"),
+                Some("weekly") => "1 нед",
+                Some("five_hour") => "5 ч",
+                _ => "Неизвестно",
             };
-            let mut window = json!({"label": label, "resetsAt": bucket["reset_time"].as_str()});
+            let mut window = json!({"label": label, "name": bucket["name"], "resetsAt": bucket["reset_time"].as_str()});
             if let Some(fraction) = bucket["remaining_fraction"]
                 .as_f64()
                 .filter(|v| (0.0..=1.0).contains(v))
@@ -83,6 +90,7 @@ fn read_profile() -> Result<Value> {
 
     let deadline = Instant::now() + Duration::from_secs(8);
     loop {
+        process::check_cancelled()?;
         if let Ok(data) = std::fs::read(&profile) {
             let account: Value = serde_json::from_slice(&data)?;
             return Ok(json!({"email": account["email"], "plan": account["plan_tier"]}));

@@ -3,7 +3,7 @@ use serde_json::{json, Map, Value};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-pub fn read() -> Result<Value> {
+pub fn read(observed: &dyn Fn(&str)) -> Result<Value> {
     let mut child = ManagedChild(
         Command::new(process::cli("kimi"))
             .args(["web", "--port", "0", "--json"])
@@ -14,7 +14,11 @@ pub fn read() -> Result<Value> {
             .spawn()?,
     );
     let output = process::lines(child.0.stdout.take().expect("piped stdout"));
-    let ready: Value = serde_json::from_str(&output.recv_timeout(Duration::from_secs(20))??)?;
+    let ready: Value = serde_json::from_str(&process::receive(
+        &output,
+        Duration::from_secs(20),
+        "Kimi Code не запустил локальный сервер.",
+    )??)?;
     let origin = ready["origin"]
         .as_str()
         .ok_or("Kimi Code не передал адрес сервера.")?;
@@ -38,24 +42,28 @@ pub fn read() -> Result<Value> {
         .redirects(0)
         .timeout(Duration::from_secs(15))
         .build();
-    let get = |path| -> Result<Value> {
-        let response = agent
-            .get(&format!("{}{path}", origin.trim_end_matches('/')))
-            .set("Authorization", &format!("Bearer {token}"))
-            .call();
-        let envelope: Value = match response {
-            Ok(response) if response.status() == 200 => response.into_json()?,
-            Err(ureq::Error::Status(401 | 403, _)) => {
-                return Err("Выполните вход в Kimi Code командой kimi login.".into());
-            }
-            _ => return Err("Локальный сервер Kimi Code не подтвердил запрос.".into()),
-        };
-        let data = &envelope["data"];
-        if envelope["code"] != 0 || data["kind"] != "ok" {
-            return Err("Локальный сервер Kimi Code не вернул данные.".into());
-        }
-        Ok(data.clone())
+    let get = |path: &'static str| -> Result<Value> {
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        let agent = agent.clone();
+        let url = format!("{}{path}", origin.trim_end_matches('/'));
+        let authorization = format!("Bearer {token}");
+        std::thread::spawn(move || {
+            let _ =
+                sender.send(fetch(&agent, &url, &authorization).map_err(|error| error.to_string()));
+        });
+        Ok(process::receive(
+            &receiver,
+            Duration::from_secs(15),
+            "Kimi Code не ответил за 15 секунд.",
+        )??)
     };
+    let account = account(&get("/api/v1/oauth/userinfo")?["userInfo"])?;
+    if let Some(email) = account["email"].as_str() {
+        observed(email);
+    }
+    if account["email"].is_null() || account["plan"].is_null() {
+        return Err("Kimi Code не вернул почту или тариф.".into());
+    }
     let usage = get("/api/v1/oauth/usage")?;
     let windows = windows(&usage["quota"]["usages"])?;
     let limits = if windows.is_empty() {
@@ -63,20 +71,31 @@ pub fn read() -> Result<Value> {
     } else {
         vec![json!({"id": "kimi", "name": "Kimi Code", "windows": windows})]
     };
-    let profile = get("/api/v1/oauth/userinfo").and_then(|data| account(&data["userInfo"]));
-    let (account, account_error) = match profile {
-        Ok(account) => (account, None),
-        Err(error) => (Value::Null, Some(error.to_string())),
+    Ok(json!({"account": account, "limits": limits}))
+}
+
+fn fetch(agent: &ureq::Agent, url: &str, authorization: &str) -> Result<Value> {
+    let response = agent.get(url).set("Authorization", authorization).call();
+    let envelope: Value = match response {
+        Ok(response) if response.status() == 200 => response.into_json()?,
+        Err(ureq::Error::Status(401 | 403, _)) => {
+            return Err("Выполните вход в Kimi Code командой kimi login.".into());
+        }
+        _ => return Err("Локальный сервер Kimi Code не подтвердил запрос.".into()),
     };
-    Ok(json!({"account": account, "accountError": account_error, "limits": limits}))
+    let data = &envelope["data"];
+    if envelope["code"] != 0 || data["kind"] != "ok" {
+        return Err("Локальный сервер Kimi Code не вернул данные.".into());
+    }
+    Ok(data.clone())
 }
 
 fn windows(usages: &Value) -> Result<Vec<Value>> {
     let mut windows = Vec::new();
     for (key, label) in [
-        ("limit5h", "Окно · 5 ч"),
-        ("limit7d", "Окно · 7 дн."),
-        ("monthTotal", "Месячный лимит"),
+        ("limit5h", "5 ч"),
+        ("limit7d", "1 нед"),
+        ("monthTotal", "1 мес"),
     ] {
         let usage = &usages[key];
         let Some(percent) = percent(&usage["usedRatio"])? else {

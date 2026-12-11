@@ -4,6 +4,7 @@ mod dashboard;
 mod kimi;
 mod process;
 mod providers;
+mod snapshots;
 
 use std::process::ExitCode;
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const { execSync } = require("node:child_process");
 const args = process.argv.slice(2);
 if (args[0] === "usage") {
@@ -11,5 +12,8 @@ if (args[0] === "usage") {
   assert.equal(args[0], "--settings");
   assert.ok(process.stdin.isTTY);
   const command = JSON.parse(args[1]).statusLine.command;
-  execSync(command, { input: JSON.stringify({ email: "agy@example.test", plan_tier: "Pro" }) });
+  const modeFile = process.env.PROVIDER_LIMITS_FIXTURE_MODE_FILE;
+  const mode = modeFile && fs.readFileSync(modeFile, "utf8");
+  const plan = mode === "agy-profile-error" ? undefined : "Pro";
+  execSync(command, { input: JSON.stringify({ email: "agy@example.test", plan_tier: plan }) });
 }

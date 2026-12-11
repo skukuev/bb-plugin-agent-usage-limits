@@ -1,0 +1,130 @@
+import { useState } from "react";
+import { buttonClass, request, type LimitWindow, type Provider } from "../lib/provider-limits";
+
+const dateFormat = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyle: "short" });
+const percentFormat = new Intl.NumberFormat("ru", { style: "percent", maximumFractionDigits: 1 });
+const numberFormat = new Intl.NumberFormat("ru");
+
+function date(value?: number | string | null) {
+  if (value == null) return "Неизвестно";
+  const parsed = new Date(typeof value === "number" ? value * 1000 : value);
+  return Number.isNaN(parsed.getTime()) ? "Неизвестно" : dateFormat.format(parsed);
+}
+
+function duration(window: LimitWindow) {
+  if (window.label) return window.label;
+  const minutes = window.durationMins;
+  if (!minutes) return "Неизвестно";
+  if (minutes % 10080 === 0) return `${minutes / 10080} нед`;
+  if (minutes % 1440 === 0) return `${minutes / 1440} дн`;
+  if (minutes % 60 === 0) return `${minutes / 60} ч`;
+  return `${minutes} мин`;
+}
+
+function Window({ window }: { window: LimitWindow }) {
+  const percent = window.remainingPercent ?? (window.usedPercent == null ? null : 100 - window.usedPercent);
+  const remaining = percent == null
+    ? window.remainingCount == null ? "Неизвестно" : `${numberFormat.format(window.remainingCount)} запр.`
+    : percentFormat.format(Math.min(100, Math.max(0, percent)) / 100);
+  return (
+    <li className="rounded-md border border-border p-2 text-sm">
+      <div className="flex flex-wrap justify-between gap-x-3">
+        <span>Окно {duration(window)}</span>
+        <strong>Осталось {remaining}</strong>
+      </div>
+      <p className="text-muted-foreground">Сброс {date(window.resetsAt)}</p>
+      {window.codeUsedPercent != null && (
+        <p className="text-muted-foreground">Использовано Kimi Code {percentFormat.format(window.codeUsedPercent / 100)}</p>
+      )}
+    </li>
+  );
+}
+
+const resetOutcomes: Record<string, string> = {
+  reset: "Сброс применён.",
+  alreadyRedeemed: "Этот сброс уже был применён.",
+  nothingToReset: "Сейчас нет окна, которое можно сбросить досрочно.",
+  noCredit: "Доступные сбросы закончились.",
+};
+
+function Reset({ provider, refresh }: { provider: Provider; refresh: () => void }) {
+  const [resetting, setResetting] = useState(false);
+  const [key, setKey] = useState<string>();
+  const [status, setStatus] = useState("");
+  const resets = provider.resets;
+
+  async function reset() {
+    if (!key && !window.confirm("Использовать один доступный досрочный сброс лимитов Codex?")) return;
+    const id = key ?? crypto.randomUUID();
+    setKey(id);
+    setResetting(true);
+    try {
+      const result = await request<{ outcome: string }>("reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Codex-Reset-Id": id },
+        body: "{}",
+      });
+      setKey(undefined);
+      setStatus(resetOutcomes[result.outcome] ?? result.outcome);
+    } catch {
+      setStatus("Результат действия неизвестен. Повтор использует тот же запрос.");
+    } finally {
+      setResetting(false);
+      refresh();
+    }
+  }
+
+  return (
+    <div className="space-y-1 text-sm">
+      {resets && <p>Доступно досрочных сбросов: {resets.availableCount}</p>}
+      {resets?.credits.map((credit, index) => (
+        <p key={index} className="text-muted-foreground">Срок действия кредита {date(credit.expiresAt)}</p>
+      ))}
+      {(key || (resets != null && resets.availableCount > 0)) && (
+        <button type="button" className={buttonClass} disabled={resetting || (!key && !!provider.error)} onClick={() => void reset()}>
+          {resetting ? "Выполняется сброс" : key ? "Повторить запрос сброса" : "Сбросить досрочно"}
+        </button>
+      )}
+      {status && <p role="status">{status}</p>}
+    </div>
+  );
+}
+
+export function ProviderCard({ provider, pending, refresh }: {
+  provider: Provider;
+  pending: boolean;
+  refresh: () => void;
+}) {
+  return (
+    <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{provider.name}</h2>
+        {pending && (
+          <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+            <span aria-hidden="true" className="size-3 animate-spin rounded-full border border-current border-r-transparent" />
+            Обновление
+          </span>
+        )}
+      </div>
+      {provider.error && <p role="alert" className="break-words text-sm text-destructive">{provider.error}</p>}
+      {provider.accountError && <p role="alert" className="text-sm text-destructive">{provider.accountError}</p>}
+      {provider.updatedAt && (
+        <>
+          <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
+            <dt className="text-muted-foreground">Почта</dt><dd>{provider.account?.email ?? "Неизвестно"}</dd>
+            <dt className="text-muted-foreground">Тариф</dt><dd>{provider.account?.plan ?? "Неизвестно"}</dd>
+            <dt className="text-muted-foreground">Обновлено</dt><dd>{date(provider.updatedAt)}</dd>
+          </dl>
+          {provider.limits?.length === 0 && <p className="text-sm text-muted-foreground">Нет данных об окнах лимитов.</p>}
+          {provider.limits?.map((group, index) => (
+            <section key={index} className="space-y-1">
+              <h3 className="break-words text-sm font-medium">{group.name}</h3>
+              <ul className="space-y-1">{group.windows.map((window, index) => <Window key={index} window={window} />)}</ul>
+            </section>
+          ))}
+        </>
+      )}
+      {provider.id === "codex" && <Reset key={provider.account?.email} provider={provider} refresh={refresh} />}
+    </article>
+  );
+}

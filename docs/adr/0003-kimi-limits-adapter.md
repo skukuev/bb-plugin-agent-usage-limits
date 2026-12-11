@@ -10,20 +10,20 @@
 | --- | --- | --- | --- |
 | Почта | `userinfo → data.userInfo.email` | `account.email` | Почта |
 | Тариф | `userinfo → data.userInfo.userLevelName` | `account.plan` | Тариф из CLI |
-| Имя и логин | `userInfo.nickname`, `userInfo.username` | `account.name`, `account.login` | Имя и логин |
-| Статус и регион | `userInfo.status`, `userInfo.region` | `account.status`, `account.region`. Значения «Активна» и «Международный» локализованы | Статус и регион |
-| Телефон | `userInfo.phone.countryCode`, `userInfo.phone.number` | `account.phone`, объединённый код и номер | Телефон |
-| ID и описание | `userInfo.userId`, `userInfo.bio` | `account.userId`, `account.bio` | ID пользователя и «О себе» |
-| Даты профиля | `userInfo.createdTime`, `userInfo.lastLoginTime` | `account.createdAt`, `account.lastLoginAt` | Дата регистрации и последнего входа, если значения распознаны как даты |
+| Имя и логин | `userInfo.nickname`, `userInfo.username` | `account.name`, `account.login` | В общей карточке строки отсутствуют |
+| Статус и регион | `userInfo.status`, `userInfo.region` | `account.status`, `account.region`. Значения «Активна» и «Международный» локализованы | В общей карточке строки отсутствуют |
+| Телефон | `userInfo.phone.countryCode`, `userInfo.phone.number` | `account.phone`, объединённый код и номер | В общей карточке строки отсутствуют |
+| ID и описание | `userInfo.userId`, `userInfo.bio` | `account.userId`, `account.bio` | В общей карточке строки отсутствуют |
+| Даты профиля | `userInfo.createdTime`, `userInfo.lastLoginTime` | `account.createdAt`, `account.lastLoginAt` | В общей карточке строки отсутствуют |
 | Размер окна | `usage → data.quota.usages.limit5h`, `limit7d`, `monthTotal` | Одна группа с подписями окон на 5 часов, 7 дней и месяц | Подпись каждого доступного окна |
-| Остаток | `usedRatio` каждого окна | `usedPercent = usedRatio × 100` | Процент остатка, шкала и процент использования |
+| Остаток | `usedRatio` каждого окна | `usedPercent = usedRatio × 100` | Процент остатка |
 | Дата сброса | `resetAt` каждого окна | `resetsAt` | Дата и время сброса. При отсутствии значения показывается «Время сброса неизвестно» |
 | Доля Kimi Code | `data.quota.usages.monthCode.usedRatio` | `codeUsedPercent` в месячном окне, когда оно получено | «В том числе Kimi Code» с процентом использования |
 | Даты подписки | В используемых ответах не подтверждены | Поля отсутствуют | Строки о подписке скрыты |
 
 ## Ошибки и ограничения
 
-При ошибке запроса квот адаптер возвращает ошибку карточки. При ошибке запроса профиля сохраняется текущее поведение частичного ответа: дашборд показывает квоты и ошибку чтения профиля. Пустые поля профиля и окна без значения использования скрыты.
+При ошибке запроса квот или обязательных полей профиля карточка показывает ошибку и сохраняет последний успешный снимок. Окна без значения использования скрыты.
 
 ## Действия
 

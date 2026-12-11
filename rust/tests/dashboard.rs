@@ -7,12 +7,17 @@ struct Dashboard {
     child: Child,
     origin: String,
     agent: ureq::Agent,
-    _directory: tempfile::TempDir,
+    directory: std::sync::Arc<tempfile::TempDir>,
 }
 
 impl Dashboard {
     fn start(mode: &str) -> Self {
-        let directory = tempfile::tempdir().unwrap();
+        Self::start_in(std::sync::Arc::new(tempfile::tempdir().unwrap()), mode)
+    }
+
+    fn start_in(directory: std::sync::Arc<tempfile::TempDir>, mode: &str) -> Self {
+        let mode_file = directory.path().join("fixture-mode");
+        std::fs::write(&mode_file, mode).unwrap();
         let fixture = |name| format!("{}/../tests/fake-{name}.cjs", env!("CARGO_MANIFEST_DIR"));
         let mut child = Command::new(env!("CARGO_BIN_EXE_provider-limits-worker"))
             .args(["serve", "--port", "0", "--state-dir"])
@@ -20,7 +25,7 @@ impl Dashboard {
             .env("PROVIDER_LIMITS_CODEX_CLI", fixture("codex"))
             .env("PROVIDER_LIMITS_KIMI_CLI", fixture("kimi"))
             .env("PROVIDER_LIMITS_AGY_CLI", fixture("agy"))
-            .env("PROVIDER_LIMITS_FIXTURE_MODE", mode)
+            .env("PROVIDER_LIMITS_FIXTURE_MODE_FILE", mode_file)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -35,10 +40,23 @@ impl Dashboard {
             agent: ureq::AgentBuilder::new()
                 .timeout(Duration::from_secs(8))
                 .build(),
-            _directory: directory,
+            directory,
         };
         assert!(dashboard.origin.starts_with("http://127.0.0.1:"));
         dashboard
+    }
+
+    fn get(&self, path: &str) -> Value {
+        self.agent
+            .get(&format!("{}{path}", self.origin))
+            .call()
+            .unwrap()
+            .into_json()
+            .unwrap()
+    }
+
+    fn mode(&self, mode: &str) {
+        std::fs::write(self.directory.path().join("fixture-mode"), mode).unwrap();
     }
 
     fn limits(&self) -> Value {
@@ -146,4 +164,92 @@ fn rejects_invalid_mutations_and_preserves_reset_retry_key() {
         ),
         403
     );
+}
+
+#[test]
+fn settings_and_saved_snapshots_are_available_without_refreshing() {
+    let dashboard = Dashboard::start("");
+    let get = |path| -> Value {
+        dashboard
+            .agent
+            .get(&format!("{}{path}", dashboard.origin))
+            .call()
+            .unwrap()
+            .into_json()
+            .unwrap()
+    };
+    let before = get("/api/providers");
+    assert_eq!(before["providers"][0]["enabled"], true);
+    assert!(before["providers"][0]["updatedAt"].is_null());
+    let updated = get("/api/limits/codex");
+    assert_eq!(updated["account"]["plan"], "plus");
+    assert!(updated["updatedAt"].is_string());
+    let saved = get("/api/providers");
+    assert_eq!(saved["providers"][0]["updatedAt"], updated["updatedAt"]);
+    assert!(saved["providers"][1]["updatedAt"].is_null());
+}
+
+#[test]
+fn keeps_the_successful_snapshot_and_its_timestamp_on_refresh_failure() {
+    let dashboard = Dashboard::start("");
+    let good = dashboard.get("/api/limits/codex");
+    dashboard.mode("error");
+    let failed = dashboard.get("/api/limits/codex");
+    assert!(failed["error"].is_string());
+    assert_eq!(failed["updatedAt"], good["updatedAt"]);
+    assert_eq!(failed["limits"], good["limits"]);
+
+    dashboard.mode("switched");
+    let switched = dashboard.get("/api/limits/codex");
+    assert!(switched["error"].is_string());
+    assert!(switched["updatedAt"].is_null());
+    assert!(switched["account"].is_null());
+}
+
+#[test]
+fn restores_saved_snapshot_after_restart() {
+    let directory = std::sync::Arc::new(tempfile::tempdir().unwrap());
+    let dashboard = Dashboard::start_in(directory.clone(), "");
+    let last = dashboard.get("/api/limits/codex");
+    drop(dashboard);
+    let dashboard = Dashboard::start_in(directory, "error");
+    let restored = dashboard.get("/api/providers");
+    assert_eq!(restored["providers"][0]["updatedAt"], last["updatedAt"]);
+    assert_eq!(restored["providers"][0]["account"], last["account"]);
+}
+
+#[test]
+fn disabling_cancels_the_in_flight_provider_and_discards_its_result() {
+    let dashboard = Dashboard::start("timeout");
+    let started = dashboard.directory.path().join("fixture-mode-started");
+    std::thread::scope(|scope| {
+        let request = scope.spawn(|| dashboard.get("/api/limits/codex"));
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while !started.exists() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "fake Codex did not start"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        dashboard
+            .agent
+            .post(&format!("{}/api/providers", dashboard.origin))
+            .send_json(json!({"id": "codex", "enabled": false}))
+            .unwrap();
+        assert_eq!(request.join().unwrap()["enabled"], false);
+        assert!(std::time::Instant::now() < deadline);
+    });
+}
+
+#[test]
+fn does_not_overwrite_a_known_tariff_when_antigravity_profile_is_incomplete() {
+    let dashboard = Dashboard::start("");
+    let good = dashboard.get("/api/limits/agy");
+    assert_eq!(good["account"]["plan"], "Pro");
+    dashboard.mode("agy-profile-error");
+    let failed = dashboard.get("/api/limits/agy");
+    assert!(failed["error"].is_string());
+    assert_eq!(failed["account"]["plan"], "Pro");
+    assert_eq!(failed["updatedAt"], good["updatedAt"]);
 }

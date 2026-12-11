@@ -3,10 +3,18 @@ use serde_json::{json, Value};
 use std::ffi::OsString;
 use std::io::Write;
 use std::process::{ChildStdin, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 pub fn read_snapshot(cli: &OsString, args: &[OsString]) -> Result<Value> {
+    read_with_identity(cli, args, &|_| {})
+}
+
+pub fn read_with_identity(
+    cli: &OsString,
+    args: &[OsString],
+    observed: &dyn Fn(&str),
+) -> Result<Value> {
     let mut session = Session::start(cli, args)?;
     let profile = session.call(1, "account/read", json!({"refreshToken": false}))?;
     let account = &profile["account"];
@@ -14,6 +22,7 @@ pub fn read_snapshot(cli: &OsString, args: &[OsString]) -> Result<Value> {
         return Err("Вход в ChatGPT недоступен для Codex на этом хосте.".into());
     }
     let email = account["email"].as_str().ok_or("Codex не передал почту.")?;
+    observed(email);
     let plan = account["planType"]
         .as_str()
         .ok_or("Codex не передал тариф.")?;
@@ -149,15 +158,8 @@ impl Session {
             if time_left.is_zero() {
                 return Err("Codex не ответил за 15 секунд.".into());
             }
-            let line = self
-                .output
-                .recv_timeout(time_left)
-                .map_err(|error| match error {
-                    mpsc::RecvTimeoutError::Timeout => "Codex не ответил за 15 секунд.",
-                    mpsc::RecvTimeoutError::Disconnected => {
-                        "Codex App Server завершился до ответа."
-                    }
-                })??;
+            let line =
+                process::receive(&self.output, time_left, "Codex не ответил за 15 секунд.")??;
             let response: Value = serde_json::from_str(&line)?;
             if response["id"].as_u64() != Some(id) || response.get("method").is_some() {
                 continue;

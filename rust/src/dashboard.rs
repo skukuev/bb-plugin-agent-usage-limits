@@ -1,18 +1,13 @@
 use crate::process::Result;
-use crate::{codex, process, providers};
+use crate::{codex, process, snapshots};
 use serde_json::{json, Value};
+use snapshots::{Snapshots, PROVIDERS};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 use tiny_http::{Header, Method, Request, Response, Server};
-
-const PROVIDERS: [(&str, &str); 3] = [
-    ("codex", "Codex"),
-    ("kimi", "Kimi Code"),
-    ("agy", "Antigravity"),
-];
 
 pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
     let server = Server::http(("127.0.0.1", port)).map_err(|error| error.to_string())?;
@@ -26,6 +21,7 @@ pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
     let dashboard = Dashboard {
         settings: state_dir.join("provider-settings.json"),
         lock: Mutex::new(()),
+        snapshots: Snapshots::new(state_dir),
     };
     std::thread::scope(|scope| -> Result<()> {
         while !done.load(Ordering::Acquire) {
@@ -33,6 +29,7 @@ pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
                 scope.spawn(|| dashboard.respond(request));
             }
         }
+        dashboard.snapshots.stop();
         Ok(())
     })
 }
@@ -40,6 +37,7 @@ pub fn serve(port: u16, state_dir: &Path) -> Result<()> {
 struct Dashboard {
     settings: PathBuf,
     lock: Mutex<()>,
+    snapshots: Snapshots,
 }
 
 impl Dashboard {
@@ -47,25 +45,22 @@ impl Dashboard {
         let path = request.url().split('?').next().unwrap_or("").to_owned();
         let method = request.method().clone();
         let (status, content_type, body) = match (&method, path.as_str()) {
-            (Method::Get | Method::Head, "/") => (
-                200,
-                "text/html; charset=utf-8",
-                include_bytes!("../../index.html").to_vec(),
-            ),
-            (Method::Get | Method::Head, "/app.js") => (
-                200,
-                "text/javascript; charset=utf-8",
-                include_bytes!("../../app.js").to_vec(),
-            ),
-            (Method::Get | Method::Head, "/style.css") => (
-                200,
-                "text/css; charset=utf-8",
-                include_bytes!("../../style.css").to_vec(),
-            ),
             (Method::Get | Method::Head, "/api/health") => {
                 json_response(200, json!({"status": "ok", "backend": "rust"}))
             }
             (Method::Get, "/api/limits") => json_response(200, self.limits()),
+            (Method::Get, "/api/providers") => json_response(
+                200,
+                json!({
+                    "providers": (0..PROVIDERS.len()).map(|index| self.snapshots.current(index)).collect::<Vec<_>>(),
+                }),
+            ),
+            (Method::Get, path) if path.starts_with("/api/limits/") => {
+                match snapshots::index(path.trim_start_matches("/api/limits/")) {
+                    Some(index) => json_response(200, self.snapshots.refresh(index)),
+                    None => error(404, "Провайдер не найден."),
+                }
+            }
             (Method::Head, "/api/limits") => error(405, "Используйте GET."),
             (Method::Post, _) if !permits_post(&request) => {
                 error(403, "Откройте дашборд для выполнения этого действия.")
@@ -102,14 +97,11 @@ impl Dashboard {
     }
 
     fn limits(&self) -> Value {
-        let settings = self.settings();
         let providers = std::thread::scope(|scope| {
             let jobs: Vec<_> = PROVIDERS
-                .into_iter()
-                .map(|(id, name)| {
-                    let enabled = settings[id] != false;
-                    scope.spawn(move || providers::read(id, name, enabled))
-                })
+                .iter()
+                .enumerate()
+                .map(|(index, _)| scope.spawn(move || self.snapshots.refresh(index)))
                 .collect();
             jobs.into_iter()
                 .map(|job| job.join().expect("provider thread"))
@@ -137,16 +129,11 @@ impl Dashboard {
         let _guard = self.lock.lock().expect("settings lock");
         let mut settings = self.settings();
         settings[id] = json!(enabled);
-        let write = || -> Result<()> {
-            let dir = self.settings.parent().expect("settings directory");
-            let mut pending = tempfile::NamedTempFile::new_in(dir)?;
-            serde_json::to_writer(&mut pending, &settings)?;
-            pending.persist(&self.settings)?;
-            Ok(())
-        };
-        if write().is_err() {
+        if snapshots::write_json(&self.settings, &settings).is_err() {
             return error(500, "Не удалось сохранить настройки адаптеров.");
         }
+        self.snapshots
+            .set_enabled(snapshots::index(id).expect("validated provider"), enabled);
         json_response(200, json!({"providers": settings}))
     }
 }

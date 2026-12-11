@@ -1,14 +1,11 @@
-import { definePluginApp } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, useBbNavigate } from "@get-bb/plugin-sdk/app";
+import { ProviderSettings } from "./components/provider-settings";
+import { Dashboard } from "./components/dashboard";
 import { bb } from "./package.json";
 
-function Dashboard() {
-  return (
-    <iframe
-      src="/api/v1/plugins/provider-limits/http/dashboard"
-      title="Лимиты провайдеров"
-      style={{ display: "block", width: "100%", height: "100%", border: 0 }}
-    />
-  );
+function DashboardPanel() {
+  const navigate = useBbNavigate();
+  return <Dashboard openSettings={() => navigate.experimental_toSettings()} />;
 }
 
 export default definePluginApp((app) => {
@@ -17,6 +14,11 @@ export default definePluginApp((app) => {
     title: "Лимиты провайдеров",
     icon: bb.branding.icon,
     path: "dashboard",
-    component: Dashboard,
+    component: DashboardPanel,
+  });
+  app.slots.settingsSection({
+    id: "visibility",
+    title: "Провайдеры на дашборде",
+    component: ProviderSettings,
   });
 });

@@ -13,8 +13,7 @@ function dashboardResponse(response: Response) {
       "Content-Type": response.headers.get("Content-Type") ?? "text/plain",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; " +
-        "connect-src 'self'; base-uri 'none'; frame-ancestors 'self'",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     },
   });
 }
@@ -29,10 +28,11 @@ export default function activate(bb: BbPluginApi) {
     dashboardResponse(await request(path, options));
 
   const routes = {
-    "/dashboard": "/",
-    "/app.js": "/app.js",
-    "/style.css": "/style.css",
     "/api/limits": "/api/limits",
+    "/api/providers": "/api/providers",
+    "/api/limits/codex": "/api/limits/codex",
+    "/api/limits/kimi": "/api/limits/kimi",
+    "/api/limits/agy": "/api/limits/agy",
   };
 
   for (const [path, upstreamPath] of Object.entries(routes)) {
@@ -40,13 +40,7 @@ export default function activate(bb: BbPluginApi) {
       try {
         return await forward(upstreamPath);
       } catch {
-        if (path === "/api/limits") {
-          return jsonError(503, "Сервер дашборда недоступен.");
-        }
-        return new Response("Сервер дашборда недоступен. Обновите страницу после его запуска.", {
-          status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-        });
+        return jsonError(503, "Сервер дашборда недоступен.");
       }
     });
   }
