@@ -24,7 +24,6 @@ export default definePluginApp((app) => {
   });
   app.slots.settingsSection({
     id: "visibility",
-    title: "Dashboard Providers",
     component: SettingsPanel,
   });
 });
