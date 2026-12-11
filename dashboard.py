@@ -104,51 +104,23 @@ def codex_session():
 
 
 def read_codex_limits():
-    with codex_session() as call:
-        profile = call("account/read", {"refreshToken": False}).get("account")
-        result = call("account/rateLimits/read")
-
-    buckets = result.get("rateLimitsByLimitId") or {"codex": result.get("rateLimits")}
-    limits = []
-    for key, bucket in buckets.items():
-        if not bucket:
-            continue
-        windows = []
-        for name in ("primary", "secondary"):
-            window = bucket.get(name)
-            if window and window.get("usedPercent") is not None:
-                windows.append({
-                    "name": name,
-                    "usedPercent": window["usedPercent"],
-                    "durationMins": window.get("windowDurationMins"),
-                    "resetsAt": window.get("resetsAt"),
-                })
-        if windows:
-            limits.append({
-                "id": key,
-                "name": bucket.get("limitName") or ("Codex" if key == "codex" else key),
-                "windows": windows,
-            })
-    limits.sort(key=lambda limit: (limit["id"] != "codex", limit["id"]))
-
-    summary = result.get("rateLimitResetCredits")
-    resets = None
-    if summary is not None:
-        resets = {
-            "availableCount": summary["availableCount"],
-            "credits": [
-                {"expiresAt": credit.get("expiresAt")}
-                for credit in (summary.get("credits") or [])
-                if credit.get("status") == "available"
-            ],
-        }
-
-    return {
-        "updatedAt": datetime.now(timezone.utc).isoformat(),
-        "limits": limits,
-        "account": {"type": profile["type"], "email": profile.get("email")} if profile else None,
-        "resets": resets,
-    }
+    worker = Path(__file__).resolve().parent / "rust" / "target" / "release" / "provider-limits-worker"
+    cli = os.environ.get("PROVIDER_LIMITS_CODEX_CLI", "codex")
+    if not worker.is_file():
+        raise RuntimeError("Rust-адаптер Codex не собран.")
+    result = subprocess.run(
+        [worker, "codex-read", "--cli", cli],
+        env=_child_env(), capture_output=True, text=True, timeout=20,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "Rust-адаптер Codex завершился с ошибкой.")
+    snapshot = json.loads(result.stdout)
+    snapshot["account"]["type"] = "chatgpt"
+    for group in snapshot["limits"]:
+        for window in group["windows"]:
+            window["usedPercent"] = 100 - window.pop("remainingPercent")
+    snapshot["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    return snapshot
 
 
 @contextmanager

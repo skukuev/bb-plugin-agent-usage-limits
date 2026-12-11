@@ -137,6 +137,7 @@ function renderAccount(provider) {
         gcp: 'Google Cloud',
       })[account.type] ?? 'Недоступен'],
       ['Почта для входа', account.email || 'Недоступна'],
+      ['Тариф', account.plan],
     ];
   } else if (provider.id === 'agy') {
     fields = [
