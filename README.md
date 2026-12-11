@@ -16,7 +16,7 @@ Rust-сервер читает профиль, квоты и кредиты Code
 
 Для Antigravity плагин читает квоты из [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/). Почту и тариф он получает из полей `email` и `plan_tier` [строки состояния CLI](https://antigravity.google/docs/cli/statusline/). Для этого плагин запускает короткую сессию в псевдотерминале с настройкой на один запуск. Если CLI не сообщает тариф, дашборд всё равно показывает квоты.
 
-Согласованные требования описаны в [ADR дашборда](../docs/adr/0001-provider-limits-dashboard.md). Источники и поддерживаемые данные описаны в ADR [Codex](../docs/adr/0002-codex-limits-adapter.md), [Kimi Code](../docs/adr/0003-kimi-limits-adapter.md) и [Antigravity](../docs/adr/0004-antigravity-limits-adapter.md).
+Согласованные требования описаны в [ADR дашборда](docs/adr/0001-provider-limits-dashboard.md). Источники и поддерживаемые данные описаны в ADR [Codex](docs/adr/0002-codex-limits-adapter.md), [Kimi Code](docs/adr/0003-kimi-limits-adapter.md) и [Antigravity](docs/adr/0004-antigravity-limits-adapter.md).
 
 ## Требования
 
