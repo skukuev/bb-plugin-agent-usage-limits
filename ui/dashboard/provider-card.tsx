@@ -23,16 +23,25 @@ function duration(window: LimitWindow) {
 }
 
 function Window({ window }: { window: LimitWindow }) {
-  const percent = window.remainingPercent ?? (window.usedPercent == null ? null : 100 - window.usedPercent);
+  const rawPercent = window.remainingPercent ?? (window.usedPercent == null ? null : 100 - window.usedPercent);
+  const percent = rawPercent != null && Number.isFinite(rawPercent)
+    ? Math.min(100, Math.max(0, rawPercent)) : null;
   const remaining = percent == null
     ? window.remainingCount == null ? "Неизвестно" : `${numberFormat.format(window.remainingCount)} запр.`
-    : percentFormat.format(Math.min(100, Math.max(0, percent)) / 100);
+    : percentFormat.format(percent / 100);
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
         <span>Окно {duration(window)}</span>
         <strong>Осталось {remaining}</strong>
       </div>
+      {percent != null && (
+        <div role="meter" aria-label="Остаток лимита" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={percent} aria-valuetext={remaining}
+          className="my-1 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-[#fe6e36]" style={{ width: `${percent}%` }} />
+        </div>
+      )}
       <p className="text-muted-foreground">Сброс {date(window.resetsAt)}</p>
       {window.codeUsedPercent != null && (
         <p className="text-muted-foreground">Использовано Kimi Code {percentFormat.format(window.codeUsedPercent / 100)}</p>
