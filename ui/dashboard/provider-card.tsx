@@ -99,6 +99,10 @@ export function ProviderCard({ provider, pending, refresh }: {
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{provider.name}</h2>
+        <button type="button" className={buttonClass} disabled={pending}
+          aria-label={`Обновить лимиты ${provider.name}`} onClick={refresh}>
+          Обновить
+        </button>
         {pending && (
           <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true" className="size-3 animate-spin rounded-full border border-current border-r-transparent" />

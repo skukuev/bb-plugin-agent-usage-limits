@@ -6,7 +6,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
-  const commands = useRef({ refresh: (_id?: string) => {} });
+  const refreshProvider = useRef<(id: string) => void>(() => {});
 
   useEffect(() => {
     const lifetime = new AbortController();
@@ -35,7 +35,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
       }
     }
 
-    async function list(refreshAll = false) {
+    async function list() {
       if (listing) return;
       listing = true;
       try {
@@ -54,7 +54,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
           return previous && previous.enabled === provider.enabled && attempts.has(provider.id) ? previous : provider;
         }));
         setError("");
-        for (const provider of refreshAll ? providers : changed) void refresh(provider.id);
+        for (const provider of changed) void refresh(provider.id);
       } catch (error) {
         if (!lifetime.signal.aborted) setError(message(error));
       } finally {
@@ -62,8 +62,8 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
       }
     }
 
-    commands.current = { refresh: (id) => { if (id) void refresh(id); else void list(true); } };
-    void list(true);
+    refreshProvider.current = refresh;
+    void list();
     const timer = window.setInterval(() => { if (!document.hidden) void list(); }, 3000);
     return () => {
       window.clearInterval(timer);
@@ -76,10 +76,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
   return (
     <div className="h-full overflow-auto bg-background text-foreground">
       <main className="mx-auto max-w-3xl space-y-3 p-3">
-        <header className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">Лимиты провайдеров</h1>
-          <button type="button" className={buttonClass} onClick={() => commands.current.refresh()}>Обновить</button>
-        </header>
+        <h1 className="text-lg font-semibold">Лимиты провайдеров</h1>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Загрузка провайдеров</p>}
         {enabled?.length === 0 && (
@@ -90,7 +87,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
         )}
         {enabled?.map((provider) => (
           <ProviderCard key={provider.id} provider={provider} pending={pending.has(provider.id)}
-            refresh={() => commands.current.refresh(provider.id)} />
+            refresh={() => refreshProvider.current(provider.id)} />
         ))}
       </main>
     </div>
