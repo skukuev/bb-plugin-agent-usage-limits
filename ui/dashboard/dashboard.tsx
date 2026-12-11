@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { buttonClass, message, request, type Provider } from "../limits-client";
+import { orderedProviders, type DirectoryProvider } from "../provider-directory";
 import { ProviderCard } from "./provider-card";
 
-export function Dashboard({ openSettings }: { openSettings: () => void }) {
+export function Dashboard({ directory, openSettings }: {
+  directory: readonly DirectoryProvider[];
+  openSettings: () => void;
+}) {
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -101,7 +105,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
     };
   }, []);
 
-  const enabled = providers?.filter((provider) => provider.enabled);
+  const enabled = providers && orderedProviders(providers.filter((provider) => provider.enabled), directory);
   return (
     <div className="h-full overflow-auto bg-background text-foreground">
       <main className="mx-auto max-w-3xl space-y-3 p-3">
@@ -114,7 +118,7 @@ export function Dashboard({ openSettings }: { openSettings: () => void }) {
             <button type="button" className={buttonClass} onClick={openSettings}>Открыть настройки</button>
           </div>
         )}
-        {enabled?.map((provider) => (
+        {enabled?.map(({ provider }) => (
           <ProviderCard key={provider.id} provider={provider} pending={pending.has(provider.id)}
             refresh={() => refreshProvider.current(provider.id)} />
         ))}

@@ -1,14 +1,8 @@
 import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
-import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { buttonClass, message, request, type Provider, type RefreshPolicy } from "../limits-client";
 
-type DirectoryProvider = ComponentProps<typeof ProviderIcon>["provider"] & { displayName: string };
-
-const directoryIds: Record<string, string> = {
-  codex: "codex",
-  kimi: "acp-kimi-code",
-  agy: "acp-antigravity",
-};
+import { orderedProviders, type DirectoryProvider } from "../provider-directory";
 
 export function ProviderSettings({ directory }: { directory: readonly DirectoryProvider[] }) {
   const [providers, setProviders] = useState<Provider[]>();
@@ -77,17 +71,7 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
     intervals.retrySeconds !== String(savedPolicy.retrySeconds)
   );
 
-  const directoryById = new Map(directory.map((entry, order) => [entry.id, { entry, order }]));
-  const cards = providers?.map((provider) => {
-    const id = directoryIds[provider.id] ?? provider.id;
-    const match = directoryById.get(id);
-    return {
-      provider,
-      icon: match?.entry ?? { id },
-      name: match?.entry.displayName ?? provider.name,
-      order: match?.order ?? Number.POSITIVE_INFINITY,
-    };
-  }).sort((left, right) => left.order - right.order);
+  const cards = providers && orderedProviders(providers, directory);
 
   return (
     <>

@@ -5,7 +5,8 @@ import { bb } from "../package.json";
 
 function DashboardPanel() {
   const navigate = useBbNavigate();
-  return <Dashboard openSettings={() => navigate.experimental_toSettings()} />;
+  const { providers } = experimental_useProviders();
+  return <Dashboard directory={providers} openSettings={() => navigate.experimental_toSettings()} />;
 }
 
 function SettingsPanel() {
