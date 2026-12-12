@@ -136,7 +136,7 @@ function usageUrl(provider: Provider) {
   }
 }
 
-export function ProviderCard({ provider, icon, pending, refresh, language = "ru" }: {
+export function ProviderCard({ provider, icon, pending, refresh, language = "en" }: {
   provider: Provider;
   language?: DashboardLanguage;
   icon: ExperimentalProviderIconProps["provider"];

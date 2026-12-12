@@ -27,7 +27,7 @@ export function DashboardLanguageSetting({ initial }: { initial: DashboardLangua
   return (
     <div className="space-y-1">
       <label className={fieldRowClass}>
-        <span className="font-medium">Language</span>
+        <span className="text-xs font-medium sm:text-sm">Dashboard language</span>
         <select className={`${fieldControlClass} w-28`}
           value={language} disabled={pending}
           onChange={(event) => void save(event.currentTarget.value === "en" ? "en" : "ru")}>

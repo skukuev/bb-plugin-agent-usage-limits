@@ -405,7 +405,7 @@ fn empty_refresh_fields_restore_defaults_without_changing_other_fields() {
 #[test]
 fn persists_dashboard_language_without_overwriting_other_settings() {
     let dashboard = Dashboard::start("");
-    assert_eq!(dashboard.get("/api/providers")["dashboardLanguage"], "ru");
+    assert_eq!(dashboard.get("/api/providers")["dashboardLanguage"], "en");
     dashboard
         .agent
         .post(&format!("{}/api/refresh-policy", dashboard.origin))
@@ -415,7 +415,7 @@ fn persists_dashboard_language_without_overwriting_other_settings() {
     dashboard
         .agent
         .post(&url)
-        .send_json(json!({"dashboardLanguage": "en"}))
+        .send_json(json!({"dashboardLanguage": "ru"}))
         .unwrap();
     assert!(matches!(
         dashboard.agent.post(&url).send_json(json!({"dashboardLanguage": "fr"})),
@@ -426,6 +426,6 @@ fn persists_dashboard_language_without_overwriting_other_settings() {
 
     let dashboard = Dashboard::start_in(directory, "");
     let settings = dashboard.get("/api/providers");
-    assert_eq!(settings["dashboardLanguage"], "en");
+    assert_eq!(settings["dashboardLanguage"], "ru");
     assert_eq!(settings["refreshOverrides"]["freshnessSeconds"], 60);
 }

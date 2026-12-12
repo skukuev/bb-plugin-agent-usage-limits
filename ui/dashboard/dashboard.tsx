@@ -11,7 +11,7 @@ export function Dashboard({ directory, openSettings }: {
   openSettings: () => void;
 }) {
   const faviconColor = useFaviconColor();
-  const [language, setLanguage] = useState<DashboardLanguage>("ru");
+  const [language, setLanguage] = useState<DashboardLanguage>("en");
   const t = dashboardText(language);
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -74,7 +74,7 @@ export function Dashboard({ directory, openSettings }: {
       try {
         const { providers, dashboardLanguage } = await request<{ providers: Provider[]; dashboardLanguage?: DashboardLanguage }>("providers", { signal: lifetime.signal });
         if (lifetime.signal.aborted) return;
-        setLanguage(dashboardLanguage === "en" ? "en" : "ru");
+        setLanguage(dashboardLanguage === "ru" ? "ru" : "en");
         const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
         const previousVisibility = visibility;
         visibility = new Map(providers.map((provider) => [provider.id, provider.enabled]));

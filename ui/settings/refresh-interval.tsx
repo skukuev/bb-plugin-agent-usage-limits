@@ -88,7 +88,7 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
     <div className="space-y-1">
       <div className={fieldRowClass}>
         <div>
-          <label className="font-medium" htmlFor={id}>{label}</label>
+          <label className="text-xs font-medium sm:text-sm" htmlFor={id}>{label}</label>
           <p id={`${id}-hint`} className="text-muted-foreground">
             {hint}
             <span className="sr-only"> Default: {fallback} seconds.</span>

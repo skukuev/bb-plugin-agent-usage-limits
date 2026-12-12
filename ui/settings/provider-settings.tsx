@@ -56,12 +56,12 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Loading settings</p>}
       {intervals && (
         <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
-          <DashboardLanguageSetting initial={intervals.dashboardLanguage ?? "ru"} />
-          <RefreshInterval field="freshnessSeconds" label="Freshness (s)"
+          <DashboardLanguageSetting initial={intervals.dashboardLanguage ?? "en"} />
+          <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (s)"
             hint="0: Refresh on open"
             initial={intervals.refreshOverrides.freshnessSeconds}
             fallback={intervals.refreshDefaults.freshnessSeconds} />
-          <RefreshInterval field="retrySeconds" label="Retry (s)"
+          <RefreshInterval field="retrySeconds" label="Retry on failure (s)"
             hint="0: Off"
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />

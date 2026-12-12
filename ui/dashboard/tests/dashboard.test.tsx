@@ -59,6 +59,7 @@ function snapshot(email: string, region?: string): Partial<Provider> {
 function listing(...providers: Provider[]): Reply {
   return () => Response.json({
     providers,
+    dashboardLanguage: "ru",
     refreshDefaults: { freshnessSeconds: 120, retrySeconds: 0 },
     refreshOverrides: { freshnessSeconds: null, retrySeconds: null },
   });
@@ -117,7 +118,7 @@ test("при первом открытии карточки обновляютс
   });
 
   const view = dashboard();
-  assert.ok(view.getByText("Загрузка провайдеров"));
+  assert.ok(view.getByText("Loading providers"));
   assert.equal((await view.findByRole("alert")).textContent, "Kimi недоступен");
   const codexCard = view.getByRole("heading", { name: "Codex" }).closest("article")!;
   assert.equal(within(codexCard).getByRole("status").textContent, "Обновление");
@@ -281,7 +282,7 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   });
 
   const view = render(<ProviderSettings directory={[]} />);
-  const select = await view.findByRole("combobox", { name: "Language" }) as HTMLSelectElement;
+  const select = await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement;
   assert.equal(select.value, "ru");
   fireEvent.change(select, { target: { value: "en" } });
   await waitFor(() => assert.equal(select.value, "en"));
@@ -291,5 +292,5 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   assert.ok(view.getByText("Antigravity CLI did not report the plan."));
 
   view.rerender(<ProviderSettings directory={[]} />);
-  assert.equal((await view.findByRole("combobox", { name: "Language" }) as HTMLSelectElement).value, "en");
+  assert.equal((await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement).value, "en");
 });

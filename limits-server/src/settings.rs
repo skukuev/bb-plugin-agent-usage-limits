@@ -118,8 +118,8 @@ impl Settings {
 
     pub fn dashboard_language(&self) -> &'static str {
         match read_json(&self.0)["dashboardLanguage"].as_str() {
-            Some("en") => "en",
-            _ => "ru",
+            Some("ru") => "ru",
+            _ => "en",
         }
     }
 
