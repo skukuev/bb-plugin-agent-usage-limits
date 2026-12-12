@@ -22,8 +22,9 @@ function timeUntilReset(value: LimitWindow["resetsAt"]) {
   const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor(minutes / 60) % 24;
-  const parts = [days && `${days} дн`, hours && `${hours} ч`, `${minutes % 60} мин`];
-  return parts.filter(Boolean).join(" ");
+  if (days > 0) return `${days} дн ${hours} ч`;
+  if (hours > 0) return `${hours} ч ${minutes % 60} мин`;
+  return `${minutes} мин`;
 }
 
 function duration(window: LimitWindow) {
