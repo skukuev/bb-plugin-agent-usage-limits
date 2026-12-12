@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { message, request, type RefreshPolicy } from "../limits-client";
-import { fieldControlClass, fieldRowClass } from "./field-style";
+import { fieldControlClass, fieldLabelClass, fieldRowClass } from "./field-style";
 
 type IntervalProps = {
   field: keyof RefreshPolicy;
@@ -88,7 +88,7 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
     <div className="space-y-1">
       <div className={fieldRowClass}>
         <div>
-          <label className="text-xs font-medium sm:text-sm" htmlFor={id}>{label}</label>
+          <label className={fieldLabelClass} htmlFor={id}>{label}</label>
           <p id={`${id}-hint`} className="text-muted-foreground">
             {hint}
             <span className="sr-only"> Default: {fallback} seconds.</span>
