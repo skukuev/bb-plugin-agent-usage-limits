@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/re
 import { JSDOM } from "jsdom";
 import * as React from "react";
 import type { Provider } from "../../limits-client";
-import { ProviderSettings } from "../../settings/provider-settings";
 import { Dashboard } from "../dashboard";
 
 type Reply = (init?: RequestInit) => Response | Promise<Response>;
@@ -16,6 +15,14 @@ function setup(t: TestContext, routes: Routes) {
   const globals = {
     window,
     document: window.document,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    HTMLInputElement: window.HTMLInputElement,
+    Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    MutationObserver: window.MutationObserver,
+    CustomEvent: window.CustomEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
     __bbPluginRuntime: {
       react: React,
       pluginSdkApp: { experimental_ProviderIcon: () => <span aria-hidden="true" /> },
@@ -244,6 +251,7 @@ test("настройки видимости скрывают карточку и
 
   const view = dashboard();
   await view.findByRole("link", { name: "Codex" });
+  const { ProviderSettings } = await import("../../settings/provider-settings");
   view.rerender(<ProviderSettings directory={[]} />);
   const toggle = () => view.getByRole("switch", { name: "Codex" }) as HTMLInputElement;
   fireEvent.click(await view.findByRole("switch", { name: "Codex" }));
@@ -281,21 +289,26 @@ test("settings save English and the dashboard localizes existing snapshots", asy
     }],
   });
 
+  const { ProviderSettings } = await import("../../settings/provider-settings");
   const view = render(<ProviderSettings directory={[]} />);
-  const select = await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement;
-  assert.equal(select.value, "ru");
-  assert.deepEqual(Array.from(select.options, (option) => option.text), [
+  const trigger = await view.findByRole("button", { name: "Dashboard language" });
+  assert.equal(trigger.textContent, "Russian");
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  const menu = await view.findByRole("menu");
+  const options = within(menu);
+  assert.deepEqual(options.getAllByRole("menuitemradio").map((option) => option.textContent?.replace("✓", "")), [
     "Chinese", "English", "French", "German", "Japanese", "Russian", "Spanish",
   ]);
-  fireEvent.change(select, { target: { value: "en" } });
-  await waitFor(() => assert.equal(select.value, "en"));
+  assert.ok(options.getByRole("menuitemradio", { name: "Russian", checked: true }));
+  fireEvent.click(options.getByRole("menuitemradio", { name: "English" }));
+  await waitFor(() => assert.equal(trigger.textContent, "English"));
   view.rerender(<Dashboard directory={[]} openSettings={() => {}} />);
   assert.ok(await view.findByText("Window · 5 h"));
   assert.ok(view.getByText("Remaining 56%"));
   assert.ok(view.getByText("Antigravity CLI did not report the plan."));
 
   view.rerender(<ProviderSettings directory={[]} />);
-  assert.equal((await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement).value, "en");
+  assert.equal((await view.findByRole("button", { name: "Dashboard language" })).textContent, "English");
 });
 
 test("new locales render their headings and provider-specific refresh labels", async (t) => {

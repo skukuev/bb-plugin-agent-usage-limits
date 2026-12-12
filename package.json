@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage-limits",
-  "version": "2.5.1",
+  "version": "2.5.2",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
@@ -30,7 +30,8 @@
     "typescript": "^5.7.0"
   },
   "dependencies": {
-    "@get-bb/plugin-sdk": "0.6.255"
+    "@get-bb/plugin-sdk": "0.6.255",
+    "@radix-ui/react-dropdown-menu": "2.1.16"
   },
   "scripts": {
     "test": "tsx --test ui/dashboard/tests/*.test.tsx",
