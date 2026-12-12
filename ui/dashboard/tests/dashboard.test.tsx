@@ -294,3 +294,27 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   view.rerender(<ProviderSettings directory={[]} />);
   assert.equal((await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement).value, "en");
 });
+
+test("new locales render their headings and provider-specific refresh labels", async (t) => {
+  const cases = [
+    ["zh-Hans", "服务商用量限额", "刷新 Codex 的限额"],
+    ["ja", "プロバイダーの使用量上限", "Codex の使用枠を更新"],
+    ["es", "Límites de uso por proveedor", "Actualizar los límites de Codex"],
+    ["fr", "Limites d’utilisation par fournisseur", "Actualiser les limites de Codex"],
+    ["de", "Nutzungslimits nach Anbieter", "Limits für Codex aktualisieren"],
+  ];
+  setup(t, {
+    "GET providers": cases.map(([dashboardLanguage]) => () => Response.json({
+      dashboardLanguage,
+      providers: [provider("codex", "Codex")],
+    })),
+  });
+
+  for (const [language, heading, refresh] of cases) {
+    const view = dashboard();
+    const title = await view.findByRole("heading", { name: heading });
+    assert.equal(title.closest("main")?.lang, language);
+    assert.ok(view.getByRole("button", { name: refresh }));
+    view.unmount();
+  }
+});

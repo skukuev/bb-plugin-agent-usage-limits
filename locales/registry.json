@@ -2,6 +2,11 @@
   "default": "en",
   "languages": {
     "ru": "Russian",
-    "en": "English"
+    "en": "English",
+    "zh-Hans": "Chinese",
+    "ja": "Japanese",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German"
   }
 }

@@ -1,13 +1,18 @@
 import registry from "../../locales/registry.json";
 import en from "../../locales/en/dashboard.json";
 import ru from "../../locales/ru/dashboard.json";
+import zhHans from "../../locales/zh-Hans/dashboard.json";
+import ja from "../../locales/ja/dashboard.json";
+import es from "../../locales/es/dashboard.json";
+import fr from "../../locales/fr/dashboard.json";
+import de from "../../locales/de/dashboard.json";
 import providerMessageIds from "../../locales/provider-message-ids.json";
 
 export type DashboardLanguage = keyof typeof registry.languages;
 export const dashboardLanguages = registry.languages;
 export const defaultDashboardLanguage = registry.default as DashboardLanguage;
 
-const catalogs = { en, ru } satisfies Record<DashboardLanguage, typeof en>;
+const catalogs = { en, ru, "zh-Hans": zhHans, ja, es, fr, de } satisfies Record<DashboardLanguage, typeof en>;
 type MessageId = keyof typeof en.messages;
 type ProviderMessageId = keyof typeof en.provider;
 

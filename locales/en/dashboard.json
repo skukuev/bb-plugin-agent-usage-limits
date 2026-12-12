@@ -26,7 +26,7 @@
     "resetting": "Resetting",
     "reset": "Reset",
     "refreshing": "Refreshing",
-    "refreshProvider": "Refresh limits for",
+    "refreshProvider": "Refresh limits for {provider}",
     "refresh": "Refresh",
     "email": "Email",
     "plan": "Plan",

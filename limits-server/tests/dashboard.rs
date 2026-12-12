@@ -412,13 +412,16 @@ fn persists_dashboard_language_without_overwriting_other_settings() {
         .send_json(json!({"freshnessSeconds": 60}))
         .unwrap();
     let url = format!("{}/api/dashboard-language", dashboard.origin);
-    dashboard
-        .agent
-        .post(&url)
-        .send_json(json!({"dashboardLanguage": "ru"}))
-        .unwrap();
+    for language in ["zh-Hans", "ja", "es", "fr", "de", "ru"] {
+        dashboard
+            .agent
+            .post(&url)
+            .send_json(json!({"dashboardLanguage": language}))
+            .unwrap();
+        assert_eq!(dashboard.get("/api/providers")["dashboardLanguage"], language);
+    }
     assert!(matches!(
-        dashboard.agent.post(&url).send_json(json!({"dashboardLanguage": "fr"})),
+        dashboard.agent.post(&url).send_json(json!({"dashboardLanguage": "zz"})),
         Err(ureq::Error::Status(400, _))
     ));
     let directory = dashboard.directory.clone();

@@ -163,7 +163,7 @@ export function ProviderCard({ provider, icon, pending, refresh, language = defa
           </span>
         ) : (
           <button type="button" className={buttonClass}
-            aria-label={`${t("refreshProvider")} ${provider.name}`} onClick={refresh}>
+            aria-label={t("refreshProvider").replace("{provider}", () => provider.name)} onClick={refresh}>
             {t("refresh")}
           </button>
         )}
