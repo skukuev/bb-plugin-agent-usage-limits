@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { buttonClass, message, request, type Provider } from "../limits-client";
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
+import { useFaviconColor } from "./favicon-color";
 import { ProviderCard } from "./provider-card";
 
 export function Dashboard({ directory, openSettings }: {
   directory: readonly DirectoryProvider[];
   openSettings: () => void;
 }) {
+  const faviconColor = useFaviconColor();
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -107,7 +109,8 @@ export function Dashboard({ directory, openSettings }: {
 
   const enabled = providers && orderedProviders(providers.filter((provider) => provider.enabled), directory);
   return (
-    <div className="h-full overflow-auto bg-background text-foreground">
+    <div className="h-full overflow-auto bg-background text-foreground"
+      style={{ "--usage-limit-fill": faviconColor } as CSSProperties}>
       <main className="mx-auto max-w-3xl space-y-3 p-3">
         <h1 className="text-lg font-semibold">Лимиты провайдеров</h1>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
