@@ -6,10 +6,24 @@ const dateFormat = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyl
 const percentFormat = new Intl.NumberFormat("ru", { style: "percent", maximumFractionDigits: 1 });
 const numberFormat = new Intl.NumberFormat("ru");
 
+function timestamp(value?: number | string | null) {
+  if (value == null) return NaN;
+  return new Date(typeof value === "number" ? value * 1000 : value).getTime();
+}
+
 function date(value?: number | string | null) {
-  if (value == null) return "Неизвестно";
-  const parsed = new Date(typeof value === "number" ? value * 1000 : value);
-  return Number.isNaN(parsed.getTime()) ? "Неизвестно" : dateFormat.format(parsed);
+  const time = timestamp(value);
+  return Number.isNaN(time) ? "Неизвестно" : dateFormat.format(time);
+}
+
+function resetTime(value: LimitWindow["resetsAt"]) {
+  const time = timestamp(value);
+  if (Number.isNaN(time)) return "Неизвестно";
+  const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  const parts = [days && `${days} дн`, hours && `${hours} ч`, `${minutes % 60} мин`];
+  return `${dateFormat.format(time)} · ${parts.filter(Boolean).join(" ")}`;
 }
 
 function duration(window: LimitWindow) {
@@ -42,7 +56,7 @@ function Window({ window }: { window: LimitWindow }) {
           <div className="h-full rounded-full bg-[#fe6e36]" style={{ width: `${percent}%` }} />
         </div>
       )}
-      <p className="text-muted-foreground">Сброс {date(window.resetsAt)}</p>
+      <p className="text-muted-foreground">Сброс {resetTime(window.resetsAt)}</p>
       {window.codeUsedPercent != null && (
         <p className="text-muted-foreground">Использовано Kimi Code {percentFormat.format(window.codeUsedPercent / 100)}</p>
       )}

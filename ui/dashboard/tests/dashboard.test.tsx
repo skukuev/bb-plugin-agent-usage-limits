@@ -74,6 +74,30 @@ function dashboard() {
   return render(<Dashboard directory={[]} openSettings={() => {}} />);
 }
 
+test("окна показывают оставшееся до сброса время рядом с датой", async (t) => {
+  const now = Date.parse("2026-12-12T10:00:00Z");
+  t.mock.method(Date, "now", () => now);
+  const reset = now + (6 * 1440 + 22 * 60 + 4) * 60_000;
+  setup(t, {
+    "GET providers": [listing(provider("codex", "Codex", {
+      ...snapshot("codex@example.test"),
+      limits: [{ name: "Лимиты", windows: [
+        { resetsAt: reset / 1000 },
+        { resetsAt: new Date(reset).toISOString() },
+        { resetsAt: now / 1000 - 60 },
+        { resetsAt: "invalid" },
+        {},
+      ] }],
+    }))],
+  });
+
+  const view = dashboard();
+  await view.findByText("Лимиты");
+  assert.equal(view.getAllByText(/^Сброс .+ · 6 дн 22 ч 4 мин$/).length, 2);
+  assert.ok(view.getByText(/^Сброс .+ · 0 мин$/));
+  assert.equal(view.getAllByText("Сброс Неизвестно").length, 2);
+});
+
 test("при первом открытии карточки обновляются независимо", async (t) => {
   const codex = provider("codex", "Codex", { automaticRefreshDue: true });
   const kimi = provider("kimi", "Kimi Code", { automaticRefreshDue: true });
