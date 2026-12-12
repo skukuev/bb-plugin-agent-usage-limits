@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { message, request, type DashboardLanguage } from "../limits-client";
+import { fieldControlClass, fieldRowClass } from "./field-style";
 
 export function DashboardLanguageSetting({ initial }: { initial: DashboardLanguage }) {
   const [language, setLanguage] = useState(initial);
@@ -25,9 +26,9 @@ export function DashboardLanguageSetting({ initial }: { initial: DashboardLangua
 
   return (
     <div className="space-y-1">
-      <label className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">Dashboard language</span>
-        <select className="rounded-md border border-border bg-background px-2 py-1 text-foreground"
+      <label className={fieldRowClass}>
+        <span className="font-medium">Language</span>
+        <select className={`${fieldControlClass} w-28`}
           value={language} disabled={pending}
           onChange={(event) => void save(event.currentTarget.value === "en" ? "en" : "ru")}>
           <option value="ru">Russian</option>

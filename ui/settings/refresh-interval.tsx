@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { message, request, type RefreshPolicy } from "../limits-client";
+import { fieldControlClass, fieldRowClass } from "./field-style";
 
 type IntervalProps = {
   field: keyof RefreshPolicy;
@@ -60,7 +61,7 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
     current.revision++;
     current.value = undefined;
     if (!input.validity.valid) {
-      setError("Enter a non-negative whole number of seconds.");
+      setError("Enter a whole number from 0 to 4,294,967,295.");
       return;
     }
     setError("");
@@ -85,15 +86,15 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
 
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={fieldRowClass}>
         <div>
-          <label htmlFor={id}>{label}</label>
+          <label className="font-medium" htmlFor={id}>{label}</label>
           <p id={`${id}-hint`} className="text-muted-foreground">
             {hint}
             <span className="sr-only"> Default: {fallback} seconds.</span>
           </p>
         </div>
-        <input id={id} className="w-24 rounded-md border border-border bg-background px-2 py-1 placeholder:text-muted-foreground placeholder:opacity-70"
+        <input id={id} className={`${fieldControlClass} w-24 text-right placeholder:text-muted-foreground placeholder:opacity-70`}
           type="number" min={0} max={4_294_967_295} step={1}
           defaultValue={initial ?? ""} placeholder={String(fallback)}
           aria-describedby={`${id}-hint`} aria-invalid={!!error}

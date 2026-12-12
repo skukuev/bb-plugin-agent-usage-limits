@@ -57,12 +57,12 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       {intervals && (
         <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
           <DashboardLanguageSetting initial={intervals.dashboardLanguage ?? "ru"} />
-          <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (seconds)"
-            hint="Use 0 to refresh each time the dashboard opens."
+          <RefreshInterval field="freshnessSeconds" label="Freshness (s)"
+            hint="0: Refresh on open"
             initial={intervals.refreshOverrides.freshnessSeconds}
             fallback={intervals.refreshDefaults.freshnessSeconds} />
-          <RefreshInterval field="retrySeconds" label="Retry after an error (seconds)"
-            hint="Use 0 to disable automatic retries."
+          <RefreshInterval field="retrySeconds" label="Retry (s)"
+            hint="0: Off"
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />
         </div>
