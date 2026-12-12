@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { JSDOM } from "jsdom";
+import * as React from "react";
+import type { Provider } from "../../limits-client";
+import { ProviderSettings } from "../../settings/provider-settings";
+import { Dashboard } from "../dashboard";
+
+type Reply = (init?: RequestInit) => Response | Promise<Response>;
+type Routes = Record<string, Reply[]>;
+
+function setup(t: TestContext, routes: Routes) {
+  const { window } = new JSDOM();
+  const host = globalThis as typeof globalThis & { __bbPluginRuntime?: unknown };
+  const globals = {
+    window,
+    document: window.document,
+    __bbPluginRuntime: {
+      react: React,
+      pluginSdkApp: { experimental_ProviderIcon: () => <span aria-hidden="true" /> },
+    },
+  };
+  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(host, key)] as const);
+  Object.assign(host, globals);
+
+  const unexpected: string[] = [];
+  t.mock.method(host, "fetch", async (input: string, init?: RequestInit) => {
+    const prefix = "/api/v1/plugins/agent-usage-limits/http/api/";
+    const route = `${init?.method ?? "GET"} ${input.startsWith(prefix) ? input.slice(prefix.length) : input}`;
+    const reply = routes[route]?.shift();
+    if (reply) return reply(init);
+    unexpected.push(route);
+    throw new Error(`Неожиданный запрос: ${route}`);
+  });
+
+  t.after(() => {
+    cleanup();
+    window.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(host, key, descriptor);
+      else Reflect.deleteProperty(host, key);
+    }
+    assert.deepEqual(unexpected, []);
+    assert.deepEqual(Object.keys(routes).filter((route) => routes[route].length > 0), []);
+  });
+
+  return window;
+}
+
+function provider(id: string, name: string, fields: Partial<Provider> = {}): Provider {
+  return { id, name, enabled: true, ...fields };
+}
+
+function snapshot(email: string, region?: string): Partial<Provider> {
+  return { account: { email, plan: "Plus", region }, updatedAt: "2026-12-12T10:00:00Z" };
+}
+
+function listing(...providers: Provider[]): Reply {
+  return () => Response.json({
+    providers,
+    refreshDefaults: { freshnessSeconds: 120, retrySeconds: 0 },
+    refreshOverrides: { freshnessSeconds: null, retrySeconds: null },
+  });
+}
+
+function pendingResponse() {
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((complete) => { resolve = complete; });
+  return { promise, resolve };
+}
+
+function dashboard() {
+  return render(<Dashboard directory={[]} openSettings={() => {}} />);
+}
+
+test("при первом открытии карточки обновляются независимо", async (t) => {
+  const codex = provider("codex", "Codex", { automaticRefreshDue: true });
+  const kimi = provider("kimi", "Kimi Code", { automaticRefreshDue: true });
+  const pending = pendingResponse();
+  setup(t, {
+    "GET providers": [listing(codex, kimi)],
+    "GET limits/codex?mode=automatic": [() => pending.promise],
+    "GET limits/kimi?mode=automatic": [() => Response.json({ ...kimi, error: "Kimi недоступен" })],
+  });
+
+  const view = dashboard();
+  assert.ok(view.getByText("Загрузка провайдеров"));
+  assert.equal((await view.findByRole("alert")).textContent, "Kimi недоступен");
+  const codexCard = view.getByRole("heading", { name: "Codex" }).closest("article")!;
+  assert.equal(within(codexCard).getByRole("status").textContent, "Обновление");
+  assert.ok(view.getByRole("button", { name: "Обновить лимиты Kimi Code" }));
+
+  pending.resolve(Response.json({ ...codex, ...snapshot("codex@example.test") }));
+  assert.ok(await view.findByText("codex@example.test"));
+  assert.ok(view.getByRole("button", { name: "Обновить лимиты Codex" }));
+  assert.ok(view.getByText("Kimi недоступен"));
+});
+
+test("ручное обновление сохраняет снимок при ошибке и восстанавливает карточку", async (t) => {
+  const codex = provider("codex", "Codex", snapshot("before@example.test"));
+  const kimi = provider("kimi", "Kimi Code", snapshot("kimi@example.test"));
+  const pending = pendingResponse();
+  setup(t, {
+    "GET providers": [listing(codex, kimi)],
+    "GET limits/codex": [
+      () => pending.promise,
+      () => Response.json({
+        ...codex, ...snapshot("after@example.test"), updatedAt: "2026-12-12T11:00:00Z",
+      }),
+    ],
+  });
+
+  const view = dashboard();
+  const refresh = () => fireEvent.click(view.getByRole("button", { name: "Обновить лимиты Codex" }));
+  await view.findByText("before@example.test");
+  const card = within(view.getByRole("heading", { name: "Codex" }).closest("article")!);
+  const updatedAt = () => card.getByText("Обновлено").nextElementSibling?.textContent;
+  const previous = updatedAt();
+
+  refresh();
+  assert.ok(card.getByText("before@example.test"));
+  assert.equal(card.getByRole("status").textContent, "Обновление");
+  pending.resolve(Response.json({ error: "Опрос не удался" }, { status: 503 }));
+  assert.ok(await card.findByText("Опрос не удался"));
+  assert.ok(card.getByText("before@example.test"));
+  assert.equal(updatedAt(), previous);
+
+  refresh();
+  assert.ok(await card.findByText("after@example.test"));
+  assert.equal(card.queryByRole("alert"), null);
+  assert.notEqual(updatedAt(), previous);
+  assert.ok(view.getByText("kimi@example.test"));
+});
+
+test("после смены аккаунта Kimi карточка обновляет региональную ссылку", async (t) => {
+  const kimi = provider("kimi", "Kimi Code", snapshot("old@example.test", "Международный"));
+  setup(t, {
+    "GET providers": [listing(kimi)],
+    "GET limits/kimi": [() => Response.json({ ...kimi, ...snapshot("new@example.test", "other-region") })],
+  });
+
+  const view = dashboard();
+  const link = () => view.getByRole("link", { name: "Kimi Code" }).getAttribute("href");
+  await view.findByText("old@example.test");
+  assert.equal(link(), "https://www.kimi.ai/settings/subscription");
+
+  fireEvent.click(view.getByRole("button", { name: "Обновить лимиты Kimi Code" }));
+  await view.findByText("new@example.test");
+  assert.equal(view.queryByText("old@example.test"), null);
+  assert.equal(link(), "https://www.kimi.com/membership/subscription?tab=quota");
+});
+
+test("сброс Codex требует подтверждения и перечитывает квоту", async (t) => {
+  const codex = provider("codex", "Codex", {
+    ...snapshot("codex@example.test"),
+    limits: [{ name: "Codex", windows: [{ remainingPercent: 10 }] }],
+    resets: { availableCount: 1, credits: [] },
+  });
+  const pending = pendingResponse();
+  let resetsSent = 0;
+  const window = setup(t, {
+    "GET providers": [listing(codex)],
+    "POST reset": [(init) => {
+      resetsSent += 1;
+      assert.ok(new Headers(init?.headers).get("X-Codex-Reset-Id"));
+      return pending.promise;
+    }],
+    "GET limits/codex": [() => Response.json({
+      ...codex,
+      limits: [{ name: "Codex", windows: [{ remainingPercent: 100 }] }],
+      resets: { availableCount: 0, credits: [] },
+    })],
+  });
+  const confirmations = [false, true];
+  t.mock.method(window, "confirm", () => confirmations.shift());
+
+  const view = dashboard();
+  fireEvent.click(await view.findByRole("button", { name: "Сбросить" }));
+  assert.equal(resetsSent, 0);
+  assert.ok(view.getByText("Доступно сбросов: 1"));
+  assert.ok(view.getByText("Осталось 10 %"));
+
+  fireEvent.click(view.getByRole("button", { name: "Сбросить" }));
+  const disabled = view.getByRole("button", { name: "Выполняется сброс" });
+  assert.ok(disabled.hasAttribute("disabled"));
+  fireEvent.click(disabled);
+  assert.equal(resetsSent, 1);
+
+  pending.resolve(Response.json({ outcome: "reset" }));
+  assert.ok(await view.findByText("Доступно сбросов: 0"));
+  assert.ok(view.getByText("Сброс применён."));
+  assert.ok(view.getByText("Осталось 100 %"));
+});
+
+test("настройки видимости скрывают карточку и позволяют вернуть её", async (t) => {
+  const codex = provider("codex", "Codex", snapshot("codex@example.test"));
+  let enabled = true;
+  const current: Reply = () => listing({ ...codex, enabled })();
+  function setEnabled(expected: boolean): Reply {
+    return (init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { id: "codex", enabled: expected });
+      enabled = expected;
+      return Response.json({ providers: { codex: enabled } });
+    };
+  }
+  setup(t, {
+    "GET providers": [current, current, current, current, current],
+    "POST providers": [setEnabled(false), setEnabled(true)],
+  });
+
+  const view = dashboard();
+  await view.findByRole("link", { name: "Codex" });
+  view.rerender(<ProviderSettings directory={[]} />);
+  const toggle = () => view.getByRole("switch", { name: "Codex" }) as HTMLInputElement;
+  fireEvent.click(await view.findByRole("switch", { name: "Codex" }));
+  await waitFor(() => assert.equal(toggle().checked, false));
+
+  const openSettings = () => view.rerender(<ProviderSettings directory={[]} />);
+  view.rerender(<Dashboard directory={[]} openSettings={openSettings} />);
+  assert.ok(await view.findByText("Все провайдеры выключены."));
+  assert.equal(view.queryByRole("link", { name: "Codex" }), null);
+
+  fireEvent.click(view.getByRole("button", { name: "Открыть настройки" }));
+  fireEvent.click(await view.findByRole("switch", { name: "Codex" }));
+  await waitFor(() => assert.equal(toggle().checked, true));
+  view.rerender(<Dashboard directory={[]} openSettings={openSettings} />);
+  assert.ok(await view.findByRole("link", { name: "Codex" }));
+});

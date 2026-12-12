@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage-limits",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
@@ -16,10 +16,15 @@
     "app": "./ui/index.tsx"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/better-sqlite3": "^7.6.13",
+    "@types/jsdom": "27.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.3.0",
     "hono": "^4.11.9",
+    "jsdom": "27.0.1",
+    "react-dom": "^19.3.1",
     "tsx": "^4.23.15",
     "typescript": "^5.7.0"
   },
