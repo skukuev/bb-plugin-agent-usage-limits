@@ -55,13 +55,15 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
   async function saveOrder(next: ProviderOrder) {
     setPending(true);
     setError("");
+    setOrder(next);
     try {
-      setOrder(await request<ProviderOrder>("provider-order", {
+      await request<ProviderOrder>("provider-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(next),
-      }));
+      });
     } catch (error) {
+      setOrder(order);
       setError(message(error));
     } finally {
       setPending(false);
