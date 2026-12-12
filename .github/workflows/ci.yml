@@ -48,3 +48,46 @@ jobs:
             !coverage/typescript/tmp/
           if-no-files-found: error
           overwrite: true
+
+
+  publish-coverage-badges:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.1'
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-${{ github.sha }}
+          path: coverage
+      - run: node .github/coverage-badges.mjs
+      - name: Publish SVGs
+        run: |
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]; then
+            exit 0
+          fi
+
+          badge_branch=coverage-badges
+          if git ls-remote --exit-code origin "refs/heads/$badge_branch" >/dev/null; then
+            git fetch --depth=1 origin "$badge_branch"
+            git switch -c "$badge_branch" FETCH_HEAD
+          else
+            git switch --orphan "$badge_branch"
+          fi
+
+          cp coverage/badges/{typescript,rust}.svg .
+          git add typescript.svg rust.svg
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update coverage badges for $GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$badge_branch"

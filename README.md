@@ -1,6 +1,8 @@
 # Agent Usage Limits
 
 [![CI](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml?query=branch%3Amain)
+[![Покрытие TypeScript](https://raw.githubusercontent.com/skukuev/bb-plugin-agent-usage-limits/coverage-badges/typescript.svg)](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml?query=branch%3Amain)
+[![Покрытие Rust](https://raw.githubusercontent.com/skukuev/bb-plugin-agent-usage-limits/coverage-badges/rust.svg)](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Описание функционала
 
@@ -109,7 +111,7 @@ bb plugin list
 
 GitHub Actions запускает тесты, проверку типов и обе сборки для pull request и обновлений `main`. В артефакте `coverage-<SHA>` доступны HTML и JSON для TypeScript и построчная сводка LLVM в JSON для Rust. Покрытие TypeScript учитывает исходники из `ui/` и `bb-integration/`, включая файлы, которые тесты не загрузили.
 
-Проценты покрытия строк TypeScript и Rust видны в таблице «Покрытие строк» на вкладке Summary каждого прогона. Базовые значения зафиксированы в [первом успешном прогоне `main`](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/runs/48948135180). Порогов покрытия пока нет.
+Проценты покрытия строк TypeScript и Rust видны в таблице «Покрытие строк» на вкладке Summary каждого прогона. Базовые значения зафиксированы в [первом успешном прогоне `main`](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/runs/48948135180). Бейджи в начале README показывают покрытие строк из последнего успешного прогона текущей версии `main`. CI публикует SVG в ветке `coverage-badges`. Порогов покрытия пока нет.
 
 Для локального замера из корня проекта установите компонент Rust `llvm-tools-preview` и `cargo-llvm-cov`, затем выполните команды ниже. Для TypeScript используйте Node.js 22.12 или новее в ветке 22.x.
 
