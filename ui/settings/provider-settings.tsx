@@ -4,6 +4,7 @@ import { message, request, type Provider, type RefreshPolicy } from "../limits-c
 import { resolveDashboardLanguage } from "../dashboard/language";
 import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { DashboardLanguageSetting } from "./dashboard-language";
+import { fieldLabelClass, fieldRowClass } from "./field-style";
 import { ProviderRows } from "./provider-rows";
 import { RefreshInterval } from "./refresh-interval";
 
@@ -91,16 +92,18 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
             hint="0: Off"
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />
-          <div className="grid grid-cols-[auto_1fr] items-center gap-x-2">
-            <input id="sync-provider-order" type="checkbox" className="row-span-2 size-4 accent-foreground"
+          <div className={fieldRowClass}>
+            <div className="min-w-0 whitespace-normal">
+              <label htmlFor="sync-provider-order" className={fieldLabelClass}>
+                Sync provider order
+              </label>
+              <p id="sync-provider-order-hint" className="text-muted-foreground">
+                {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
+              </p>
+            </div>
+            <input id="sync-provider-order" type="checkbox" className="size-4 shrink-0 accent-foreground"
               aria-describedby="sync-provider-order-hint" checked={order.sync} disabled={pending}
               onChange={(event) => syncOrder(event.currentTarget.checked)} />
-            <label htmlFor="sync-provider-order" className="text-sm font-medium">
-              Sync provider order
-            </label>
-            <p id="sync-provider-order-hint" className="col-start-2 text-xs text-muted-foreground">
-              {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
-            </p>
           </div>
         </div>
       )}
