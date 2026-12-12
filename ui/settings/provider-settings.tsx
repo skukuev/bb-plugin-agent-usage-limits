@@ -91,21 +91,21 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
             hint="0: Off"
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input type="checkbox" className="size-4 accent-foreground" checked={order.sync} disabled={pending}
+                onChange={(event) => syncOrder(event.currentTarget.checked)} />
+              Sync provider order
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
+            </p>
+          </div>
         </div>
       )}
       {cards && (
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="size-4 accent-foreground" checked={order.sync} disabled={pending}
-              onChange={(event) => syncOrder(event.currentTarget.checked)} />
-            Sync provider order
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
-          </p>
-          <ProviderRows rows={cards} sync={order.sync} pending={pending}
-            move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
-        </div>
+        <ProviderRows rows={cards} sync={order.sync} pending={pending}
+          move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
       )}
     </>
   );
