@@ -42,7 +42,8 @@ export function useFaviconColor() {
     const manifest = document.getElementById("app-manifest");
     if (!manifest) return;
 
-    const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
+    const root = document.documentElement;
+    let dark = root.classList.contains("dark");
     let image: HTMLImageElement | undefined;
 
     function readColor() {
@@ -55,17 +56,23 @@ export function useFaviconColor() {
       // Sample BB's base icon before it adds the unread notification badge.
       const icon = new window.Image();
       icon.onload = () => setColor(averageIconColor(icon));
-      icon.src = darkMode.matches ? "/favicon-32x32-dark.png" : "/favicon-32x32.png";
+      icon.src = dark ? "/favicon-32x32-dark.png" : "/favicon-32x32.png";
       image = icon;
     }
 
     const observer = new window.MutationObserver(readColor);
     observer.observe(manifest, { attributeFilter: ["href"] });
-    darkMode.addEventListener("change", readColor);
+    const themeObserver = new window.MutationObserver(() => {
+      const currentDark = root.classList.contains("dark");
+      if (dark === currentDark) return;
+      dark = currentDark;
+      readColor();
+    });
+    themeObserver.observe(root, { attributeFilter: ["class"] });
     readColor();
     return () => {
       observer.disconnect();
-      darkMode.removeEventListener("change", readColor);
+      themeObserver.disconnect();
       if (image) image.onload = null;
     };
   }, []);
