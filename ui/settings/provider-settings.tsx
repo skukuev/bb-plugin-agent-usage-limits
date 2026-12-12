@@ -91,13 +91,14 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
             hint="0: Off"
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />
-          <div className="space-y-1">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input type="checkbox" className="size-4 accent-foreground" checked={order.sync} disabled={pending}
-                onChange={(event) => syncOrder(event.currentTarget.checked)} />
+          <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1">
+            <input id="sync-provider-order" type="checkbox" className="size-4 accent-foreground"
+              aria-describedby="sync-provider-order-hint" checked={order.sync} disabled={pending}
+              onChange={(event) => syncOrder(event.currentTarget.checked)} />
+            <label htmlFor="sync-provider-order" className="text-sm font-medium">
               Sync provider order
             </label>
-            <p className="text-xs text-muted-foreground">
+            <p id="sync-provider-order-hint" className="col-start-2 text-xs text-muted-foreground">
               {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
             </p>
           </div>
