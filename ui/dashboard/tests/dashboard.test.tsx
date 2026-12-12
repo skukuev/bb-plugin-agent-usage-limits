@@ -74,7 +74,7 @@ function dashboard() {
   return render(<Dashboard directory={[]} openSettings={() => {}} />);
 }
 
-test("окна показывают оставшееся до сброса время рядом с датой", async (t) => {
+test("окна показывают оставшееся до сброса время рядом с остатком лимита", async (t) => {
   const now = Date.parse("2026-12-12T10:00:00Z");
   t.mock.method(Date, "now", () => now);
   const reset = now + (6 * 1440 + 22 * 60 + 4) * 60_000;
@@ -82,8 +82,8 @@ test("окна показывают оставшееся до сброса вр�
     "GET providers": [listing(provider("codex", "Codex", {
       ...snapshot("codex@example.test"),
       limits: [{ name: "Лимиты", windows: [
-        { resetsAt: reset / 1000 },
-        { resetsAt: new Date(reset).toISOString() },
+        { remainingPercent: 56, resetsAt: reset / 1000 },
+        { remainingCount: 56, resetsAt: new Date(reset).toISOString() },
         { resetsAt: now / 1000 - 60 },
         { resetsAt: "invalid" },
         {},
@@ -93,8 +93,10 @@ test("окна показывают оставшееся до сброса вр�
 
   const view = dashboard();
   await view.findByText("Лимиты");
-  assert.equal(view.getAllByText(/^Сброс .+ · 6 дн 22 ч 4 мин$/).length, 2);
-  assert.ok(view.getByText(/^Сброс .+ · 0 мин$/));
+  assert.ok(view.getByText("Осталось 56 % · 6 дн 22 ч 4 мин"));
+  assert.ok(view.getByText("Осталось 56 запр. · 6 дн 22 ч 4 мин"));
+  assert.ok(view.getByText("Осталось Неизвестно · 0 мин"));
+  assert.equal(view.queryByText(/^Сброс .+ · /), null);
   assert.equal(view.getAllByText("Сброс Неизвестно").length, 2);
 });
 

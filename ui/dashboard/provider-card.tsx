@@ -16,14 +16,14 @@ function date(value?: number | string | null) {
   return Number.isNaN(time) ? "Неизвестно" : dateFormat.format(time);
 }
 
-function resetTime(value: LimitWindow["resetsAt"]) {
+function timeUntilReset(value: LimitWindow["resetsAt"]) {
   const time = timestamp(value);
-  if (Number.isNaN(time)) return "Неизвестно";
+  if (Number.isNaN(time)) return null;
   const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor(minutes / 60) % 24;
   const parts = [days && `${days} дн`, hours && `${hours} ч`, `${minutes % 60} мин`];
-  return `${dateFormat.format(time)} · ${parts.filter(Boolean).join(" ")}`;
+  return parts.filter(Boolean).join(" ");
 }
 
 function duration(window: LimitWindow) {
@@ -43,11 +43,12 @@ function Window({ window }: { window: LimitWindow }) {
   const remaining = percent == null
     ? window.remainingCount == null ? "Неизвестно" : `${numberFormat.format(window.remainingCount)} запр.`
     : percentFormat.format(percent / 100);
+  const untilReset = timeUntilReset(window.resetsAt);
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
         <span>Окно · {duration(window)}</span>
-        <strong>Осталось {remaining}</strong>
+        <strong>Осталось {remaining}{untilReset && ` · ${untilReset}`}</strong>
       </div>
       {percent != null && (
         <div role="meter" aria-label="Остаток лимита" aria-valuemin={0} aria-valuemax={100}
@@ -56,7 +57,7 @@ function Window({ window }: { window: LimitWindow }) {
           <div className="h-full rounded-full bg-[#fe6e36]" style={{ width: `${percent}%` }} />
         </div>
       )}
-      <p className="text-muted-foreground">Сброс {resetTime(window.resetsAt)}</p>
+      <p className="text-muted-foreground">Сброс {date(window.resetsAt)}</p>
       {window.codeUsedPercent != null && (
         <p className="text-muted-foreground">Использовано Kimi Code {percentFormat.format(window.codeUsedPercent / 100)}</p>
       )}
