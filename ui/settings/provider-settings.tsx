@@ -1,10 +1,10 @@
-import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
 import { useEffect, useState } from "react";
 import { message, request, type Provider, type RefreshPolicy } from "../limits-client";
 
 import { resolveDashboardLanguage } from "../dashboard/language";
-import { orderedProviders, type DirectoryProvider } from "../provider-directory";
+import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { DashboardLanguageSetting } from "./dashboard-language";
+import { ProviderRows } from "./provider-rows";
 import { RefreshInterval } from "./refresh-interval";
 
 type RefreshIntervals = {
@@ -15,14 +15,16 @@ type RefreshIntervals = {
 
 export function ProviderSettings({ directory }: { directory: readonly DirectoryProvider[] }) {
   const [providers, setProviders] = useState<Provider[]>();
+  const [order, setOrder] = useState(defaultProviderOrder);
   const [pending, setPending] = useState(false);
   const [intervals, setIntervals] = useState<RefreshIntervals>();
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ providers: Provider[] } & RefreshIntervals>("providers", { signal: controller.signal })
-      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage }) => {
+    request<{ providers: Provider[]; providerOrder?: ProviderOrder } & RefreshIntervals>("providers", { signal: controller.signal })
+      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage, providerOrder }) => {
+        setOrder(providerOrder ?? defaultProviderOrder);
         setProviders(providers);
         setIntervals({ refreshDefaults, refreshOverrides, dashboardLanguage });
       })
@@ -49,7 +51,30 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
     }
   }
 
-  const cards = providers && orderedProviders(providers, directory);
+  async function saveOrder(next: ProviderOrder) {
+    setPending(true);
+    setError("");
+    try {
+      setOrder(await request<ProviderOrder>("provider-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      }));
+    } catch (error) {
+      setError(message(error));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function syncOrder(sync: boolean) {
+    if (!providers) return;
+    const source = order.ids.length ? { ...order, sync: false } : order;
+    const ids = orderedProviders(providers, directory, source).map(({ provider }) => provider.id);
+    void saveOrder({ sync, ids });
+  }
+
+  const cards = providers && orderedProviders(providers, directory, order);
 
   return (
     <>
@@ -69,27 +94,18 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
         </div>
       )}
       {cards && (
-        <ul className="space-y-2">
-          {cards.map(({ provider, icon, name }) => (
-            <li key={provider.id}>
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-card p-3 text-card-foreground hover:bg-muted/40">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
-                  <ProviderIcon providerKind="agent" provider={icon} className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
-                <span className="relative inline-flex shrink-0">
-                  <input
-                    type="checkbox" role="switch" className="peer sr-only" checked={provider.enabled} disabled={pending}
-                    onChange={(event) => void toggle(provider.id, event.currentTarget.checked)}
-                  />
-                  <span aria-hidden="true" className="flex h-5 w-9 items-center rounded-full bg-input p-0.5 motion-safe:transition-colors peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring peer-disabled:opacity-50 peer-checked:[&>span]:translate-x-4">
-                    <span className="size-4 rounded-full bg-background motion-safe:transition-transform" />
-                  </span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" className="size-4 accent-foreground" checked={order.sync} disabled={pending}
+              onChange={(event) => syncOrder(event.currentTarget.checked)} />
+            Sync provider order
+          </label>
+          <p className="text-xs text-muted-foreground">
+            {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
+          </p>
+          <ProviderRows rows={cards} sync={order.sync} pending={pending}
+            move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
+        </div>
       )}
     </>
   );

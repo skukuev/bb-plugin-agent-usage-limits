@@ -40,7 +40,7 @@ export default function activate(bb: BbPluginApi) {
     });
   }
 
-  for (const path of ["/api/providers", "/api/refresh-policy", "/api/dashboard-language"]) {
+  for (const path of ["/api/providers", "/api/refresh-policy", "/api/dashboard-language", "/api/provider-order"]) {
     bb.http.route("POST", path, async (context) => {
       const fetchSite = context.req.header("Sec-Fetch-Site");
       if (fetchSite && fetchSite !== "same-origin") {

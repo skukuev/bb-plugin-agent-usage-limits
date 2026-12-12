@@ -66,6 +66,7 @@ impl Dashboard {
                 let policy = refresh.policy();
                 let mut response = refresh.json();
                 response["dashboardLanguage"] = json!(self.settings.dashboard_language());
+                response["providerOrder"] = self.settings.provider_order();
                 response["providers"] = json!((0..PROVIDERS.len())
                     .map(|index| self.snapshots.current(index, policy))
                     .collect::<Vec<_>>());
@@ -85,6 +86,7 @@ impl Dashboard {
                 error(403, "Откройте дашборд для выполнения этого действия.")
             }
             (Method::Post, "/api/providers") => self.toggle(&mut request),
+            (Method::Post, "/api/provider-order") => self.update_provider_order(&mut request),
             (Method::Post, "/api/refresh-policy") => self.update_policy(&mut request),
             (Method::Post, "/api/dashboard-language") => self.update_language(&mut request),
             (Method::Post, "/api/reset") if self.settings.providers()["codex"] == false => {
@@ -137,6 +139,29 @@ impl Dashboard {
         self.snapshots
             .set_enabled(providers::index(id).expect("validated provider"), enabled);
         json_response(200, json!({"providers": self.settings.providers()}))
+    }
+
+    fn update_provider_order(&self, request: &mut Request) -> Reply {
+        let data = payload(request);
+        let Some((sync, ids)) = data
+            .as_ref()
+            .and_then(|order| Some((order["sync"].as_bool()?, order["ids"].as_array()?)))
+            .filter(|(_, ids)| {
+                let mut seen = std::collections::HashSet::new();
+                ids.iter().all(|id| {
+                    id.as_str()
+                        .is_some_and(|id| providers::index(id).is_some() && seen.insert(id))
+                })
+            })
+        else {
+            return error(400, "Invalid provider order.");
+        };
+        let order = json!({"sync": sync, "ids": ids});
+        let _guard = self.lock.lock().expect("settings lock");
+        match self.settings.set("providerOrder", order.clone()) {
+            Ok(()) => json_response(200, order),
+            Err(_) => error(500, "Could not save the provider order."),
+        }
     }
 
     fn update_language(&self, request: &mut Request) -> Reply {

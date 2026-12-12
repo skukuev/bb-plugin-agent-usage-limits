@@ -432,3 +432,33 @@ fn persists_dashboard_language_without_overwriting_other_settings() {
     assert_eq!(settings["dashboardLanguage"], "ru");
     assert_eq!(settings["refreshOverrides"]["freshnessSeconds"], 60);
 }
+
+#[test]
+fn persists_manual_provider_order_with_sync_enabled_or_disabled() {
+    let dashboard = Dashboard::start("");
+    assert_eq!(
+        dashboard.get("/api/providers")["providerOrder"],
+        json!({"sync": true, "ids": []})
+    );
+    let url = format!("{}/api/provider-order", dashboard.origin);
+    for sync in [false, true] {
+        let order = json!({"sync": sync, "ids": ["agy", "codex", "kimi"]});
+        let saved: Value = dashboard.agent.post(&url).send_json(order.clone())
+            .unwrap().into_json().unwrap();
+        assert_eq!(saved, order);
+    }
+    for ids in [json!(["agy", "agy"]), json!(["unknown"])] {
+        assert!(matches!(
+            dashboard.agent.post(&url).send_json(json!({"sync": false, "ids": ids})),
+            Err(ureq::Error::Status(400, _))
+        ));
+    }
+    let directory = dashboard.directory.clone();
+    drop(dashboard);
+
+    let dashboard = Dashboard::start_in(directory, "");
+    assert_eq!(
+        dashboard.get("/api/providers")["providerOrder"],
+        json!({"sync": true, "ids": ["agy", "codex", "kimi"]})
+    );
+}

@@ -137,6 +137,15 @@ impl Settings {
             .unwrap_or_else(|| LOCALES["default"].as_str().expect("default dashboard language"))
     }
 
+    pub fn provider_order(&self) -> Value {
+        let saved = read_json(&self.0);
+        let order = &saved["providerOrder"];
+        json!({
+            "sync": order["sync"].as_bool().unwrap_or(true),
+            "ids": order["ids"].as_array().cloned().unwrap_or_default(),
+        })
+    }
+
     pub fn providers(&self) -> Value {
         let saved = read_json(&self.0);
         Value::Object(

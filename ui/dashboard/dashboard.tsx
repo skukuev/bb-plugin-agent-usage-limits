@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { buttonClass, message, request, type Provider } from "../limits-client";
-import { orderedProviders, type DirectoryProvider } from "../provider-directory";
+import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { useFaviconColor } from "./favicon-color";
 import { dashboardText, defaultDashboardLanguage, localizeProviderText, resolveDashboardLanguage } from "./language";
 import { ProviderCard } from "./provider-card";
@@ -12,6 +12,7 @@ export function Dashboard({ directory, openSettings }: {
   const faviconColor = useFaviconColor();
   const [language, setLanguage] = useState(defaultDashboardLanguage);
   const t = dashboardText(language);
+  const [providerOrder, setProviderOrder] = useState(defaultProviderOrder);
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -71,8 +72,9 @@ export function Dashboard({ directory, openSettings }: {
       if (listing) return;
       listing = true;
       try {
-        const { providers, dashboardLanguage } = await request<{ providers: Provider[]; dashboardLanguage?: unknown }>("providers", { signal: lifetime.signal });
+        const { providers, dashboardLanguage, providerOrder } = await request<{ providers: Provider[]; dashboardLanguage?: unknown; providerOrder?: ProviderOrder }>("providers", { signal: lifetime.signal });
         if (lifetime.signal.aborted) return;
+        setProviderOrder(providerOrder ?? defaultProviderOrder);
         setLanguage(resolveDashboardLanguage(dashboardLanguage));
         const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
         const previousVisibility = visibility;
@@ -111,7 +113,7 @@ export function Dashboard({ directory, openSettings }: {
     };
   }, []);
 
-  const enabled = providers && orderedProviders(providers.filter((provider) => provider.enabled), directory);
+  const enabled = providers && orderedProviders(providers.filter((provider) => provider.enabled), directory, providerOrder);
   return (
     <div className="h-full overflow-auto bg-background text-foreground"
       style={{ "--usage-limit-fill": faviconColor } as CSSProperties}>

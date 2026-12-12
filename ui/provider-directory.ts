@@ -3,14 +3,27 @@ import type { Provider } from "./limits-client";
 
 export type DirectoryProvider = ExperimentalProviderIconProps["provider"] & { displayName: string };
 
+export type ProviderOrder = {
+  sync: boolean;
+  ids: string[];
+};
+
+export const defaultProviderOrder: ProviderOrder = { sync: true, ids: [] };
+
 const directoryIds: Record<string, string> = {
   codex: "codex",
   kimi: "acp-kimi-code",
   agy: "acp-antigravity",
 };
 
-export function orderedProviders(providers: readonly Provider[], directory: readonly DirectoryProvider[]) {
+export function orderedProviders(
+  providers: readonly Provider[],
+  directory: readonly DirectoryProvider[],
+  order: ProviderOrder = defaultProviderOrder,
+) {
   const directoryById = new Map(directory.map((entry, order) => [entry.id, { entry, order }]));
+
+  const manualOrder = new Map(order.ids.map((id, index) => [id, index]));
 
   return providers.map((provider) => {
     const id = directoryIds[provider.id] ?? provider.id;
@@ -19,7 +32,7 @@ export function orderedProviders(providers: readonly Provider[], directory: read
       provider,
       icon: match?.entry ?? { id },
       name: match?.entry.displayName ?? provider.name,
-      order: match?.order ?? directory.length,
+      order: order.sync ? match?.order ?? directory.length : manualOrder.get(provider.id) ?? manualOrder.size,
     };
   }).sort((left, right) => left.order - right.order);
 }
