@@ -38,11 +38,8 @@ jobs:
       - run: cargo build --locked --release --manifest-path limits-server/Cargo.toml
       - name: Build BB plugin
         run: npm exec --yes --package=bb-app@0.52.0 -- bb plugin build .
-      - name: Generate coverage badges
-        run: |
-          mkdir -p coverage/badges
-          node .github/coverage-badges.mjs coverage/badges
-          cat coverage/badges/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Write coverage summary
+        run: node .github/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ github.sha }}
@@ -51,36 +48,3 @@ jobs:
             !coverage/typescript/tmp/
           if-no-files-found: error
           overwrite: true
-
-  publish-coverage:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: verify
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: coverage-${{ github.sha }}
-          path: coverage/
-      - name: Update README badges
-        run: |
-          git fetch origin main
-          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
-            echo "main has advanced since this run"
-            exit 0
-          fi
-
-          cp coverage/badges/{typescript.svg,rust.svg,latest.md} docs/coverage/
-          if [[ ! -f docs/coverage/baseline.md ]]; then
-            cp coverage/badges/latest.md docs/coverage/baseline.md
-          fi
-
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/coverage/
-          git diff --cached --quiet && exit 0
-          git commit -m 'Update coverage badges'
-          git push origin HEAD:refs/heads/main

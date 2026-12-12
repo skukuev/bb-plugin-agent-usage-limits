@@ -1,6 +1,6 @@
 # Agent Usage Limits
 
-[![Покрытие TypeScript](docs/coverage/typescript.svg)](docs/coverage/latest.md) [![Покрытие Rust](docs/coverage/rust.svg)](docs/coverage/latest.md)
+[![CI](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/workflows/ci.yml?query=branch%3Amain)
 
 ## Описание функционала
 
@@ -97,7 +97,7 @@ bb plugin list
 
 GitHub Actions запускает тесты, проверку типов и обе сборки для pull request и обновлений `main`. В артефакте `coverage-<SHA>` доступны HTML и JSON для TypeScript и построчная сводка LLVM в JSON для Rust. Покрытие TypeScript учитывает исходники из `ui/` и `bb-integration/`, включая файлы, которые тесты не загрузили.
 
-После успешной проверки текущего коммита `main` CI сохраняет SVG рядом с README, чтобы плашки отображались и в закрытом репозитории. Вместе с ними CI публикует [сводку со ссылкой на прогон](docs/coverage/latest.md). Каждая плашка показывает долю покрытых строк из соответствующего отчёта, округлённую до двух знаков. Первый опубликованный прогон фиксирует базовые значения в `docs/coverage/baseline.md`. Порогов покрытия пока нет.
+Проценты покрытия строк TypeScript и Rust видны в таблице «Покрытие строк» на вкладке Summary каждого прогона. Базовые значения зафиксированы в [первом успешном прогоне `main`](https://github.com/skukuev/bb-plugin-agent-usage-limits/actions/runs/48948135180). Порогов покрытия пока нет.
 
 Для локального замера из корня проекта установите компонент Rust `llvm-tools-preview` и `cargo-llvm-cov`, затем выполните команды ниже. Для TypeScript используйте Node.js 22.12 или новее в ветке 22.x.
 
