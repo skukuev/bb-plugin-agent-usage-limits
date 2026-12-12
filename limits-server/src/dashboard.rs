@@ -65,6 +65,7 @@ impl Dashboard {
                 let refresh = self.settings.refresh();
                 let policy = refresh.policy();
                 let mut response = refresh.json();
+                response["dashboardLanguage"] = json!(self.settings.dashboard_language());
                 response["providers"] = json!((0..PROVIDERS.len())
                     .map(|index| self.snapshots.current(index, policy))
                     .collect::<Vec<_>>());
@@ -85,6 +86,7 @@ impl Dashboard {
             }
             (Method::Post, "/api/providers") => self.toggle(&mut request),
             (Method::Post, "/api/refresh-policy") => self.update_policy(&mut request),
+            (Method::Post, "/api/dashboard-language") => self.update_language(&mut request),
             (Method::Post, "/api/reset") if self.settings.providers()["codex"] == false => {
                 error(409, "Адаптер Codex отключён.")
             }
@@ -126,15 +128,29 @@ impl Dashboard {
             .and_then(|data| Some((data["id"].as_str()?, data["enabled"].as_bool()?)))
             .filter(|(id, _)| PROVIDERS.iter().any(|(known, _)| known == id))
         else {
-            return error(400, "Некорректный запрос переключения адаптера.");
+            return error(400, "Invalid provider toggle request.");
         };
         let _guard = self.lock.lock().expect("settings lock");
         if self.settings.set(id, json!(enabled)).is_err() {
-            return error(500, "Не удалось сохранить настройки адаптеров.");
+            return error(500, "Could not save provider settings.");
         }
         self.snapshots
             .set_enabled(providers::index(id).expect("validated provider"), enabled);
         json_response(200, json!({"providers": self.settings.providers()}))
+    }
+
+    fn update_language(&self, request: &mut Request) -> Reply {
+        let data = payload(request);
+        let Some(language @ ("en" | "ru")) =
+            data.as_ref().and_then(|data| data["dashboardLanguage"].as_str())
+        else {
+            return error(400, "Choose English or Russian.");
+        };
+        let _guard = self.lock.lock().expect("settings lock");
+        match self.settings.set("dashboardLanguage", json!(language)) {
+            Ok(()) => json_response(200, json!({"dashboardLanguage": language})),
+            Err(_) => error(500, "Could not save the dashboard language."),
+        }
     }
 
     fn update_policy(&self, request: &mut Request) -> Reply {
@@ -142,13 +158,13 @@ impl Dashboard {
         let Some(changes) = changes.as_ref().and_then(RefreshSettings::updates) else {
             return error(
                 400,
-                "Введите целое неотрицательное число секунд или оставьте поле пустым.",
+                "Enter a non-negative whole number of seconds or leave the field blank.",
             );
         };
         let _guard = self.lock.lock().expect("settings lock");
         match self.settings.update_refresh(changes) {
             Ok(settings) => json_response(200, settings.json()),
-            Err(_) => error(500, "Не удалось сохранить интервалы обновления."),
+            Err(_) => error(500, "Could not save the refresh intervals."),
         }
     }
 }

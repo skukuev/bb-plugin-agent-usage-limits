@@ -116,6 +116,13 @@ impl Settings {
         Ok(settings)
     }
 
+    pub fn dashboard_language(&self) -> &'static str {
+        match read_json(&self.0)["dashboardLanguage"].as_str() {
+            Some("en") => "en",
+            _ => "ru",
+        }
+    }
+
     pub fn providers(&self) -> Value {
         let saved = read_json(&self.0);
         Value::Object(

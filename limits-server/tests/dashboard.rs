@@ -401,3 +401,31 @@ fn empty_refresh_fields_restore_defaults_without_changing_other_fields() {
         json!({"freshnessSeconds": 0, "retrySeconds": null})
     );
 }
+
+#[test]
+fn persists_dashboard_language_without_overwriting_other_settings() {
+    let dashboard = Dashboard::start("");
+    assert_eq!(dashboard.get("/api/providers")["dashboardLanguage"], "ru");
+    dashboard
+        .agent
+        .post(&format!("{}/api/refresh-policy", dashboard.origin))
+        .send_json(json!({"freshnessSeconds": 60}))
+        .unwrap();
+    let url = format!("{}/api/dashboard-language", dashboard.origin);
+    dashboard
+        .agent
+        .post(&url)
+        .send_json(json!({"dashboardLanguage": "en"}))
+        .unwrap();
+    assert!(matches!(
+        dashboard.agent.post(&url).send_json(json!({"dashboardLanguage": "fr"})),
+        Err(ureq::Error::Status(400, _))
+    ));
+    let directory = dashboard.directory.clone();
+    drop(dashboard);
+
+    let dashboard = Dashboard::start_in(directory, "");
+    let settings = dashboard.get("/api/providers");
+    assert_eq!(settings["dashboardLanguage"], "en");
+    assert_eq!(settings["refreshOverrides"]["freshnessSeconds"], 60);
+}

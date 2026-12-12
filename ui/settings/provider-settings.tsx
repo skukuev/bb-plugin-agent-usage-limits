@@ -1,12 +1,14 @@
 import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
 import { useEffect, useState } from "react";
-import { message, request, type Provider, type RefreshPolicy } from "../limits-client";
+import { message, request, type DashboardLanguage, type Provider, type RefreshPolicy } from "../limits-client";
 
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
+import { DashboardLanguageSetting } from "./dashboard-language";
 import { RefreshInterval } from "./refresh-interval";
 
 type RefreshIntervals = {
   refreshDefaults: RefreshPolicy;
+  dashboardLanguage?: DashboardLanguage;
   refreshOverrides: Record<keyof RefreshPolicy, number | null>;
 };
 
@@ -19,9 +21,9 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
   useEffect(() => {
     const controller = new AbortController();
     request<{ providers: Provider[] } & RefreshIntervals>("providers", { signal: controller.signal })
-      .then(({ providers, refreshDefaults, refreshOverrides }) => {
+      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage }) => {
         setProviders(providers);
-        setIntervals({ refreshDefaults, refreshOverrides });
+        setIntervals({ refreshDefaults, refreshOverrides, dashboardLanguage });
       })
       .catch((error: unknown) => { if (!controller.signal.aborted) setError(message(error)); });
     return () => controller.abort();
@@ -51,15 +53,16 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
   return (
     <>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Загрузка настроек</p>}
+      {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Loading settings</p>}
       {intervals && (
         <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
-          <RefreshInterval field="freshnessSeconds" label="Свежесть снимка, с"
-            hint="0 — обновлять при каждом открытии."
+          <DashboardLanguageSetting initial={intervals.dashboardLanguage ?? "ru"} />
+          <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (seconds)"
+            hint="Use 0 to refresh each time the dashboard opens."
             initial={intervals.refreshOverrides.freshnessSeconds}
             fallback={intervals.refreshDefaults.freshnessSeconds} />
-          <RefreshInterval field="retrySeconds" label="Автоповтор после ошибки, с"
-            hint="0 — отключить автоповтор."
+          <RefreshInterval field="retrySeconds" label="Retry after an error (seconds)"
+            hint="Use 0 to disable automatic retries."
             initial={intervals.refreshOverrides.retrySeconds}
             fallback={intervals.refreshDefaults.retrySeconds} />
         </div>

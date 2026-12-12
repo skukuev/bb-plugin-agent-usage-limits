@@ -60,7 +60,7 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
     current.revision++;
     current.value = undefined;
     if (!input.validity.valid) {
-      setError("Укажите целое неотрицательное число секунд.");
+      setError("Enter a non-negative whole number of seconds.");
       return;
     }
     setError("");
@@ -90,7 +90,7 @@ export function RefreshInterval({ field, label, hint, initial, fallback }: Inter
           <label htmlFor={id}>{label}</label>
           <p id={`${id}-hint`} className="text-muted-foreground">
             {hint}
-            <span className="sr-only"> Значение по умолчанию {fallback} секунд.</span>
+            <span className="sr-only"> Default: {fallback} seconds.</span>
           </p>
         </div>
         <input id={id} className="w-24 rounded-md border border-border bg-background px-2 py-1 placeholder:text-muted-foreground placeholder:opacity-70"

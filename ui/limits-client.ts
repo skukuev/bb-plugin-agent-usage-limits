@@ -1,3 +1,5 @@
+export type DashboardLanguage = "ru" | "en";
+
 export type LimitWindow = {
   durationMins?: number;
   label?: string;
@@ -33,12 +35,12 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     ...options,
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Данные недоступны.");
+  if (!response.ok) throw new Error(result.error || "Data is unavailable.");
   return result as T;
 }
 
 export function message(error: unknown) {
-  return error instanceof Error ? error.message : "Данные недоступны.";
+  return error instanceof Error ? error.message : "Data is unavailable.";
 }
 
 export const buttonClass =

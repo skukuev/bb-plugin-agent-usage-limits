@@ -1,7 +1,9 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { buttonClass, message, request, type Provider } from "../limits-client";
+import { buttonClass, message, request, type DashboardLanguage, type Provider } from "../limits-client";
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
 import { useFaviconColor } from "./favicon-color";
+import { dashboardText } from "./language";
+import { localizeProviderText } from "./provider-text";
 import { ProviderCard } from "./provider-card";
 
 export function Dashboard({ directory, openSettings }: {
@@ -9,6 +11,8 @@ export function Dashboard({ directory, openSettings }: {
   openSettings: () => void;
 }) {
   const faviconColor = useFaviconColor();
+  const [language, setLanguage] = useState<DashboardLanguage>("ru");
+  const t = dashboardText(language);
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -68,8 +72,9 @@ export function Dashboard({ directory, openSettings }: {
       if (listing) return;
       listing = true;
       try {
-        const { providers } = await request<{ providers: Provider[] }>("providers", { signal: lifetime.signal });
+        const { providers, dashboardLanguage } = await request<{ providers: Provider[]; dashboardLanguage?: DashboardLanguage }>("providers", { signal: lifetime.signal });
         if (lifetime.signal.aborted) return;
+        setLanguage(dashboardLanguage === "en" ? "en" : "ru");
         const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
         const previousVisibility = visibility;
         visibility = new Map(providers.map((provider) => [provider.id, provider.enabled]));
@@ -111,18 +116,18 @@ export function Dashboard({ directory, openSettings }: {
   return (
     <div className="h-full overflow-auto bg-background text-foreground"
       style={{ "--usage-limit-fill": faviconColor } as CSSProperties}>
-      <main className="mx-auto max-w-3xl space-y-3 p-3">
-        <h1 className="text-lg font-semibold">Лимиты провайдеров</h1>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Загрузка провайдеров</p>}
+      <main lang={language} className="mx-auto max-w-3xl space-y-3 p-3">
+        <h1 className="text-lg font-semibold">{t("Лимиты провайдеров")}</h1>
+        {error && <p role="alert" className="text-sm text-destructive">{localizeProviderText(error, language)}</p>}
+        {!providers && !error && <p role="status" className="text-sm text-muted-foreground">{t("Загрузка провайдеров")}</p>}
         {enabled?.length === 0 && (
           <div className="space-y-2 text-sm">
-            <p>Все провайдеры выключены.</p>
-            <button type="button" className={buttonClass} onClick={openSettings}>Открыть настройки</button>
+            <p>{t("Все провайдеры выключены.")}</p>
+            <button type="button" className={buttonClass} onClick={openSettings}>{t("Открыть настройки")}</button>
           </div>
         )}
         {enabled?.map(({ provider, icon }) => (
-          <ProviderCard key={provider.id} provider={provider} icon={icon} pending={pending.has(provider.id)}
+          <ProviderCard key={provider.id} provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
             refresh={() => refreshProvider.current(provider.id)} />
         ))}
       </main>

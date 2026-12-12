@@ -35,16 +35,16 @@ export default function activate(bb: BbPluginApi) {
       try {
         return await forward(path + suffix);
       } catch {
-        return jsonError(503, "Сервер дашборда недоступен.");
+        return jsonError(503, "The dashboard server is unavailable.");
       }
     });
   }
 
-  for (const path of ["/api/providers", "/api/refresh-policy"]) {
+  for (const path of ["/api/providers", "/api/refresh-policy", "/api/dashboard-language"]) {
     bb.http.route("POST", path, async (context) => {
       const fetchSite = context.req.header("Sec-Fetch-Site");
       if (fetchSite && fetchSite !== "same-origin") {
-        return jsonError(403, "Откройте настройки плагина для изменения параметров.");
+        return jsonError(403, "Open the plugin settings to change options.");
       }
       let body: string;
       try {
@@ -52,7 +52,7 @@ export default function activate(bb: BbPluginApi) {
         const payload = JSON.parse(body);
         if (typeof payload !== "object" || payload === null) throw new Error();
       } catch {
-        return jsonError(400, "Некорректный запрос изменения настроек.");
+        return jsonError(400, "Invalid settings update.");
       }
       try {
         return await forward(path, {
@@ -61,7 +61,7 @@ export default function activate(bb: BbPluginApi) {
           body,
         });
       } catch {
-        return jsonError(503, "Сервер дашборда недоступен. Повторите изменение настроек.");
+        return jsonError(503, "The dashboard server is unavailable. Try saving again.");
       }
     });
   }

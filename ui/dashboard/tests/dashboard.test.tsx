@@ -259,3 +259,37 @@ test("настройки видимости скрывают карточку и
   view.rerender(<Dashboard directory={[]} openSettings={openSettings} />);
   assert.ok(await view.findByRole("link", { name: "Codex" }));
 });
+
+test("settings save English and the dashboard localizes existing snapshots", async (t) => {
+  const agy = provider("agy", "Antigravity", {
+    ...snapshot("agy@example.test"),
+    accountError: "Antigravity CLI не сообщил тариф.",
+    limits: [{ name: "Antigravity", windows: [{ label: "5 ч", remainingPercent: 56 }] }],
+  });
+  let dashboardLanguage = "ru";
+  const current: Reply = async () => Response.json({
+    ...await (await listing(agy)()).json(),
+    dashboardLanguage,
+  });
+  setup(t, {
+    "GET providers": [current, current, current],
+    "POST dashboard-language": [(init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { dashboardLanguage: "en" });
+      dashboardLanguage = "en";
+      return Response.json({ dashboardLanguage });
+    }],
+  });
+
+  const view = render(<ProviderSettings directory={[]} />);
+  const select = await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement;
+  assert.equal(select.value, "ru");
+  fireEvent.change(select, { target: { value: "en" } });
+  await waitFor(() => assert.equal(select.value, "en"));
+  view.rerender(<Dashboard directory={[]} openSettings={() => {}} />);
+  assert.ok(await view.findByText("Window · 5 h"));
+  assert.ok(view.getByText("Remaining 56%"));
+  assert.ok(view.getByText("Antigravity CLI did not report the plan."));
+
+  view.rerender(<ProviderSettings directory={[]} />);
+  assert.equal((await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement).value, "en");
+});
