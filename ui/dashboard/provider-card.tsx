@@ -6,10 +6,25 @@ const dateFormat = new Intl.DateTimeFormat("ru", { dateStyle: "medium", timeStyl
 const percentFormat = new Intl.NumberFormat("ru", { style: "percent", maximumFractionDigits: 1 });
 const numberFormat = new Intl.NumberFormat("ru");
 
+function timestamp(value?: number | string | null) {
+  if (value == null) return NaN;
+  return new Date(typeof value === "number" ? value * 1000 : value).getTime();
+}
+
 function date(value?: number | string | null) {
-  if (value == null) return "Неизвестно";
-  const parsed = new Date(typeof value === "number" ? value * 1000 : value);
-  return Number.isNaN(parsed.getTime()) ? "Неизвестно" : dateFormat.format(parsed);
+  const time = timestamp(value);
+  return Number.isNaN(time) ? "Неизвестно" : dateFormat.format(time);
+}
+
+function timeUntilReset(value: LimitWindow["resetsAt"]) {
+  const time = timestamp(value);
+  if (Number.isNaN(time)) return null;
+  const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  if (days > 0) return `${days} дн ${hours} ч`;
+  if (hours > 0) return `${hours} ч ${minutes % 60} мин`;
+  return `${minutes} мин`;
 }
 
 function duration(window: LimitWindow) {
@@ -29,11 +44,12 @@ function Window({ window }: { window: LimitWindow }) {
   const remaining = percent == null
     ? window.remainingCount == null ? "Неизвестно" : `${numberFormat.format(window.remainingCount)} запр.`
     : percentFormat.format(percent / 100);
+  const untilReset = timeUntilReset(window.resetsAt);
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
         <span>Окно · {duration(window)}</span>
-        <strong>Осталось {remaining}</strong>
+        <strong>Осталось {remaining}{untilReset && ` · ${untilReset}`}</strong>
       </div>
       {percent != null && (
         <div role="meter" aria-label="Остаток лимита" aria-valuemin={0} aria-valuemax={100}

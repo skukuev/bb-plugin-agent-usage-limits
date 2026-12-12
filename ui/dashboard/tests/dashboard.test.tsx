@@ -74,6 +74,38 @@ function dashboard() {
   return render(<Dashboard directory={[]} openSettings={() => {}} />);
 }
 
+test("окна показывают оставшееся до сброса время рядом с остатком лимита", async (t) => {
+  const now = Date.parse("2026-12-12T10:00:00Z");
+  t.mock.method(Date, "now", () => now);
+  const resetAfter = (minutes: number) => now + minutes * 60_000;
+  setup(t, {
+    "GET providers": [listing(provider("codex", "Codex", {
+      ...snapshot("codex@example.test"),
+      limits: [{ name: "Лимиты", windows: [
+        { remainingPercent: 56, resetsAt: resetAfter(7 * 1440 + 5 * 60 + 4) / 1000 },
+        { remainingCount: 56, resetsAt: new Date(resetAfter(6 * 60 + 44)).toISOString() },
+        { remainingPercent: 56, resetsAt: resetAfter(38) / 1000 },
+        { resetsAt: resetAfter(1440) / 1000 },
+        { resetsAt: resetAfter(60) / 1000 },
+        { resetsAt: now / 1000 - 60 },
+        { resetsAt: "invalid" },
+        {},
+      ] }],
+    }))],
+  });
+
+  const view = dashboard();
+  await view.findByText("Лимиты");
+  assert.ok(view.getByText("Осталось 56 % · 7 дн 5 ч"));
+  assert.ok(view.getByText("Осталось 56 запр. · 6 ч 44 мин"));
+  assert.ok(view.getByText("Осталось 56 % · 38 мин"));
+  assert.ok(view.getByText("Осталось Неизвестно · 1 дн 0 ч"));
+  assert.ok(view.getByText("Осталось Неизвестно · 1 ч 0 мин"));
+  assert.ok(view.getByText("Осталось Неизвестно · 0 мин"));
+  assert.equal(view.queryByText(/^Сброс .+ · /), null);
+  assert.equal(view.getAllByText("Сброс Неизвестно").length, 2);
+});
+
 test("при первом открытии карточки обновляются независимо", async (t) => {
   const codex = provider("codex", "Codex", { automaticRefreshDue: true });
   const kimi = provider("kimi", "Kimi Code", { automaticRefreshDue: true });
