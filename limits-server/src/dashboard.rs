@@ -3,7 +3,7 @@ use crate::providers::{self, PROVIDERS};
 use crate::{
     adapters::codex,
     process,
-    settings::{RefreshSettings, Settings},
+    settings::{supported_dashboard_language, RefreshSettings, Settings},
     snapshots,
 };
 use serde_json::{json, Value};
@@ -141,10 +141,12 @@ impl Dashboard {
 
     fn update_language(&self, request: &mut Request) -> Reply {
         let data = payload(request);
-        let Some(language @ ("en" | "ru")) =
-            data.as_ref().and_then(|data| data["dashboardLanguage"].as_str())
+        let Some(language) = data
+            .as_ref()
+            .and_then(|data| data["dashboardLanguage"].as_str())
+            .and_then(supported_dashboard_language)
         else {
-            return error(400, "Choose English or Russian.");
+            return error(400, "Choose a supported dashboard language.");
         };
         let _guard = self.lock.lock().expect("settings lock");
         match self.settings.set("dashboardLanguage", json!(language)) {

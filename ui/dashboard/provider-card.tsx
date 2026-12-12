@@ -1,9 +1,8 @@
 import { experimental_ProviderIcon as ProviderIcon, type ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
 import { useState } from "react";
-import { buttonClass, request, type DashboardLanguage, type LimitWindow, type Provider } from "../limits-client";
+import { buttonClass, request, type LimitWindow, type Provider } from "../limits-client";
 
-import { dashboardFormats, dashboardText, type DashboardText } from "./language";
-import { localizeProviderText } from "./provider-text";
+import { dashboardFormats, dashboardText, defaultDashboardLanguage, localizeProviderText, type DashboardLanguage, type DashboardText } from "./language";
 
 type Formats = (typeof dashboardFormats)[DashboardLanguage];
 
@@ -14,7 +13,7 @@ function timestamp(value?: number | string | null) {
 
 function date(value: number | string | null | undefined, t: DashboardText, formats: Formats) {
   const time = timestamp(value);
-  return Number.isNaN(time) ? t("Неизвестно") : formats.date.format(time);
+  return Number.isNaN(time) ? t("unknown") : formats.date.format(time);
 }
 
 function timeUntilReset(value: LimitWindow["resetsAt"], t: DashboardText) {
@@ -23,19 +22,19 @@ function timeUntilReset(value: LimitWindow["resetsAt"], t: DashboardText) {
   const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor(minutes / 60) % 24;
-  if (days > 0) return `${days} ${t("дн")} ${hours} ${t("ч")}`;
-  if (hours > 0) return `${hours} ${t("ч")} ${minutes % 60} ${t("мин")}`;
-  return `${minutes} ${t("мин")}`;
+  if (days > 0) return `${days} ${t("days")} ${hours} ${t("hours")}`;
+  if (hours > 0) return `${hours} ${t("hours")} ${minutes % 60} ${t("minutes")}`;
+  return `${minutes} ${t("minutes")}`;
 }
 
 function duration(window: LimitWindow, language: DashboardLanguage, t: DashboardText) {
   if (window.label) return localizeProviderText(window.label, language);
   const minutes = window.durationMins;
-  if (!minutes) return t("Неизвестно");
-  if (minutes % 10080 === 0) return `${minutes / 10080} ${t("нед")}`;
-  if (minutes % 1440 === 0) return `${minutes / 1440} ${t("дн")}`;
-  if (minutes % 60 === 0) return `${minutes / 60} ${t("ч")}`;
-  return `${minutes} ${t("мин")}`;
+  if (!minutes) return t("unknown");
+  if (minutes % 10080 === 0) return `${minutes / 10080} ${t("weeks")}`;
+  if (minutes % 1440 === 0) return `${minutes / 1440} ${t("days")}`;
+  if (minutes % 60 === 0) return `${minutes / 60} ${t("hours")}`;
+  return `${minutes} ${t("minutes")}`;
 }
 
 function Window({ window, language, t, formats }: {
@@ -45,37 +44,37 @@ function Window({ window, language, t, formats }: {
   const percent = rawPercent != null && Number.isFinite(rawPercent)
     ? Math.min(100, Math.max(0, rawPercent)) : null;
   const remaining = percent == null
-    ? window.remainingCount == null ? t("Неизвестно") : `${formats.number.format(window.remainingCount)} ${t("запр.")}`
+    ? window.remainingCount == null ? t("unknown") : `${formats.number.format(window.remainingCount)} ${t("requests")}`
     : formats.percent.format(percent / 100);
   const untilReset = timeUntilReset(window.resetsAt, t);
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
-        <span>{t("Окно")} · {duration(window, language, t)}</span>
-        <strong>{t("Осталось")} {remaining}{untilReset && ` · ${untilReset}`}</strong>
+        <span>{t("window")} · {duration(window, language, t)}</span>
+        <strong>{t("remaining")} {remaining}{untilReset && ` · ${untilReset}`}</strong>
       </div>
       {percent != null && (
-        <div role="meter" aria-label={t("Остаток лимита")} aria-valuemin={0} aria-valuemax={100}
+        <div role="meter" aria-label={t("remainingQuota")} aria-valuemin={0} aria-valuemax={100}
           aria-valuenow={percent} aria-valuetext={remaining}
           className="my-1 h-1.5 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full"
             style={{ width: `${percent}%`, backgroundColor: "var(--usage-limit-fill, var(--foreground))" }} />
         </div>
       )}
-      <p className="text-muted-foreground">{t("Сброс")} {date(window.resetsAt, t, formats)}</p>
+      <p className="text-muted-foreground">{t("resets")} {date(window.resetsAt, t, formats)}</p>
       {window.codeUsedPercent != null && (
-        <p className="text-muted-foreground">{t("Использовано Kimi Code")} {formats.percent.format(window.codeUsedPercent / 100)}</p>
+        <p className="text-muted-foreground">{t("kimiUsage")} {formats.percent.format(window.codeUsedPercent / 100)}</p>
       )}
     </li>
   );
 }
 
 const resetOutcomes: Record<string, Parameters<DashboardText>[0]> = {
-  reset: "Сброс применён.",
-  alreadyRedeemed: "Этот сброс уже был применён.",
-  nothingToReset: "Сейчас нет лимитов для сброса.",
-  noCredit: "Доступные сбросы закончились.",
-  unknown: "Результат действия неизвестен. Повтор использует тот же запрос.",
+  reset: "resetApplied",
+  alreadyRedeemed: "resetAlreadyApplied",
+  nothingToReset: "nothingToReset",
+  noCredit: "noResetCredit",
+  unknown: "resetUnknown",
 };
 
 function Reset({ provider, refresh, t, formats }: {
@@ -87,7 +86,7 @@ function Reset({ provider, refresh, t, formats }: {
   const resets = provider.resets;
 
   async function reset() {
-    if (!key && !window.confirm(t("Сбросить лимиты Codex?"))) return;
+    if (!key && !window.confirm(t("confirmReset"))) return;
     const id = key ?? crypto.randomUUID();
     setKey(id);
     setResetting(true);
@@ -109,13 +108,13 @@ function Reset({ provider, refresh, t, formats }: {
 
   return (
     <div className="space-y-1 text-sm">
-      {resets && <p>{t("Доступно сбросов")}: {resets.availableCount}</p>}
+      {resets && <p>{t("resetsAvailable")}: {resets.availableCount}</p>}
       {resets?.credits.map((reset, index) => (
-        <p key={index} className="text-muted-foreground">{t("Срок действия")}: {date(reset.expiresAt, t, formats)}</p>
+        <p key={index} className="text-muted-foreground">{t("expires")}: {date(reset.expiresAt, t, formats)}</p>
       ))}
       {(key || (resets != null && resets.availableCount > 0)) && (
         <button type="button" className={buttonClass} disabled={resetting || (!key && !!provider.error)} onClick={() => void reset()}>
-          {resetting ? t("Выполняется сброс") : t("Сбросить")}
+          {resetting ? t("resetting") : t("reset")}
         </button>
       )}
       {status && <p role="status">{Object.hasOwn(resetOutcomes, status) ? t(resetOutcomes[status]) : status}</p>}
@@ -136,7 +135,7 @@ function usageUrl(provider: Provider) {
   }
 }
 
-export function ProviderCard({ provider, icon, pending, refresh, language = "en" }: {
+export function ProviderCard({ provider, icon, pending, refresh, language = defaultDashboardLanguage }: {
   provider: Provider;
   language?: DashboardLanguage;
   icon: ExperimentalProviderIconProps["provider"];
@@ -160,12 +159,12 @@ export function ProviderCard({ provider, icon, pending, refresh, language = "en"
         {pending ? (
           <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true" className="size-3 animate-spin rounded-full border border-current border-r-transparent" />
-            {t("Обновление")}
+            {t("refreshing")}
           </span>
         ) : (
           <button type="button" className={buttonClass}
-            aria-label={`${t("Обновить лимиты")} ${provider.name}`} onClick={refresh}>
-            {t("Обновить")}
+            aria-label={`${t("refreshProvider")} ${provider.name}`} onClick={refresh}>
+            {t("refresh")}
           </button>
         )}
       </div>
@@ -174,11 +173,11 @@ export function ProviderCard({ provider, icon, pending, refresh, language = "en"
       {provider.updatedAt && (
         <>
           <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
-            <dt className="text-muted-foreground">{t("Почта")}</dt><dd>{provider.account?.email ?? t("Неизвестно")}</dd>
-            <dt className="text-muted-foreground">{t("Тариф")}</dt><dd>{provider.account?.plan ?? t("Неизвестно")}</dd>
-            <dt className="text-muted-foreground">{t("Обновлено")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd>
+            <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
+            <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
+            <dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd>
           </dl>
-          {provider.limits?.length === 0 && <p className="text-sm text-muted-foreground">{t("Нет данных об окнах лимитов.")}</p>}
+          {provider.limits?.length === 0 && <p className="text-sm text-muted-foreground">{t("noWindows")}</p>}
           {provider.limits?.map((group, index) => (
             <section key={index} className="space-y-1">
               <h3 className="break-words text-sm font-medium">{group.name}</h3>

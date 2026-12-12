@@ -1,5 +1,3 @@
-export type DashboardLanguage = "ru" | "en";
-
 export type LimitWindow = {
   durationMins?: number;
   label?: string;

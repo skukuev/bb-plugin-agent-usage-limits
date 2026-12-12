@@ -1,42 +1,24 @@
-import type { DashboardLanguage } from "../limits-client";
+import registry from "../../locales/registry.json";
+import en from "../../locales/en/dashboard.json";
+import ru from "../../locales/ru/dashboard.json";
+import providerMessageIds from "../../locales/provider-message-ids.json";
 
-const english = {
-  "Лимиты провайдеров": "Provider usage limits",
-  "Загрузка провайдеров": "Loading providers",
-  "Все провайдеры выключены.": "All providers are disabled.",
-  "Открыть настройки": "Open settings",
-  "Неизвестно": "Unknown",
-  "дн": "d",
-  "ч": "h",
-  "мин": "min",
-  "нед": "wk",
-  "запр.": "requests",
-  "Окно": "Window",
-  "Осталось": "Remaining",
-  "Остаток лимита": "Remaining quota",
-  "Сброс": "Resets",
-  "Использовано Kimi Code": "Kimi Code usage",
-  "Сброс применён.": "Reset applied.",
-  "Этот сброс уже был применён.": "This reset was already applied.",
-  "Сейчас нет лимитов для сброса.": "There are no limits to reset right now.",
-  "Доступные сбросы закончились.": "No resets are available.",
-  "Сбросить лимиты Codex?": "Reset Codex limits?",
-  "Результат действия неизвестен. Повтор использует тот же запрос.": "The result is unknown. Retrying uses the same reset request.",
-  "Доступно сбросов": "Resets available",
-  "Срок действия": "Expires",
-  "Выполняется сброс": "Resetting",
-  "Сбросить": "Reset",
-  "Обновление": "Refreshing",
-  "Обновить лимиты": "Refresh limits for",
-  "Обновить": "Refresh",
-  "Почта": "Email",
-  "Тариф": "Plan",
-  "Обновлено": "Updated",
-  "Нет данных об окнах лимитов.": "No quota windows are available.",
-};
+export type DashboardLanguage = keyof typeof registry.languages;
+export const dashboardLanguages = registry.languages;
+export const defaultDashboardLanguage = registry.default as DashboardLanguage;
+
+const catalogs = { en, ru } satisfies Record<DashboardLanguage, typeof en>;
+type MessageId = keyof typeof en.messages;
+type ProviderMessageId = keyof typeof en.provider;
+
+export function resolveDashboardLanguage(value: unknown): DashboardLanguage {
+  return typeof value === "string" && Object.hasOwn(dashboardLanguages, value)
+    ? value as DashboardLanguage
+    : defaultDashboardLanguage;
+}
 
 export function dashboardText(language: DashboardLanguage) {
-  return (text: keyof typeof english) => language === "en" ? english[text] : text;
+  return (id: MessageId) => catalogs[language].messages[id];
 }
 
 export type DashboardText = ReturnType<typeof dashboardText>;
@@ -49,4 +31,16 @@ function formats(language: DashboardLanguage) {
   };
 }
 
-export const dashboardFormats = { ru: formats("ru"), en: formats("en") };
+export const dashboardFormats = Object.fromEntries(
+  Object.keys(dashboardLanguages).map((language) => [language, formats(resolveDashboardLanguage(language))]),
+) as Record<DashboardLanguage, ReturnType<typeof formats>>;
+
+const providerIds: Readonly<Record<string, ProviderMessageId>> =
+  providerMessageIds as Record<string, ProviderMessageId>;
+
+export function localizeProviderText(text: string, language: DashboardLanguage) {
+  const { provider } = catalogs[language];
+  if (Object.hasOwn(providerIds, text)) return provider[providerIds[text]];
+  const method = /^Codex вернул ошибку при вызове (.+)\.$/.exec(text);
+  return method ? provider.codexMethodError.replace("{method}", () => method[1]) : text;
+}

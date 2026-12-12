@@ -1,14 +1,15 @@
 import { experimental_ProviderIcon as ProviderIcon } from "@get-bb/plugin-sdk/app";
 import { useEffect, useState } from "react";
-import { message, request, type DashboardLanguage, type Provider, type RefreshPolicy } from "../limits-client";
+import { message, request, type Provider, type RefreshPolicy } from "../limits-client";
 
+import { resolveDashboardLanguage } from "../dashboard/language";
 import { orderedProviders, type DirectoryProvider } from "../provider-directory";
 import { DashboardLanguageSetting } from "./dashboard-language";
 import { RefreshInterval } from "./refresh-interval";
 
 type RefreshIntervals = {
   refreshDefaults: RefreshPolicy;
-  dashboardLanguage?: DashboardLanguage;
+  dashboardLanguage?: unknown;
   refreshOverrides: Record<keyof RefreshPolicy, number | null>;
 };
 
@@ -56,7 +57,7 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
       {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Loading settings</p>}
       {intervals && (
         <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
-          <DashboardLanguageSetting initial={intervals.dashboardLanguage ?? "en"} />
+          <DashboardLanguageSetting initial={resolveDashboardLanguage(intervals.dashboardLanguage)} />
           <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (s)"
             hint="0: Refresh on open"
             initial={intervals.refreshOverrides.freshnessSeconds}

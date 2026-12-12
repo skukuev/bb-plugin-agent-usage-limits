@@ -2,7 +2,21 @@ use crate::providers::PROVIDERS;
 use crate::state_files::{read_json, write_json};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
+
+static LOCALES: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../locales/registry.json"))
+        .expect("valid dashboard locale registry")
+});
+
+pub fn supported_dashboard_language(language: &str) -> Option<&'static str> {
+    LOCALES["languages"]
+        .as_object()
+        .expect("dashboard languages")
+        .get_key_value(language)
+        .map(|(id, _)| id.as_str())
+}
 
 #[derive(Clone, Copy)]
 pub struct RefreshPolicy {
@@ -117,10 +131,10 @@ impl Settings {
     }
 
     pub fn dashboard_language(&self) -> &'static str {
-        match read_json(&self.0)["dashboardLanguage"].as_str() {
-            Some("ru") => "ru",
-            _ => "en",
-        }
+        read_json(&self.0)["dashboardLanguage"]
+            .as_str()
+            .and_then(supported_dashboard_language)
+            .unwrap_or_else(|| LOCALES["default"].as_str().expect("default dashboard language"))
     }
 
     pub fn providers(&self) -> Value {
