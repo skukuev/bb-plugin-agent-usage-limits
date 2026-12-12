@@ -53,9 +53,10 @@ Rust-сервер читает профиль, квоты и доступные 
 
 При переходе с версии 1.x отключите прежнюю регистрацию командой `bb plugin disable provider-limits` перед установкой версии 2.x. При установке из того же каталога плагин использует существующие настройки и снимки.
 
-Из корня репозитория перейдите в каталог плагина, установите зависимости и зарегистрируйте плагин в BB.
+Клонируйте репозиторий и из его корня установите зависимости, соберите плагин и зарегистрируйте его в BB.
 
 ```sh
+git clone git@github.com:skukuev/bb-plugin-agent-usage-limits.git
 cd bb-plugin-agent-usage-limits
 npm ci --include=dev
 cargo build --locked --release --manifest-path limits-server/Cargo.toml
