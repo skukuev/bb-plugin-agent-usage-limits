@@ -32,7 +32,7 @@ function Window({ window }: { window: LimitWindow }) {
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
-        <span>Окно {duration(window)}</span>
+        <span>Окно · {duration(window)}</span>
         <strong>Осталось {remaining}</strong>
       </div>
       {percent != null && (
