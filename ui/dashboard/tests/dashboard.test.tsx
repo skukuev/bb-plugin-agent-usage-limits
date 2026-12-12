@@ -284,6 +284,9 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   const view = render(<ProviderSettings directory={[]} />);
   const select = await view.findByRole("combobox", { name: "Dashboard language" }) as HTMLSelectElement;
   assert.equal(select.value, "ru");
+  assert.deepEqual(Array.from(select.options, (option) => option.text), [
+    "Chinese", "English", "French", "German", "Japanese", "Russian", "Spanish",
+  ]);
   fireEvent.change(select, { target: { value: "en" } });
   await waitFor(() => assert.equal(select.value, "en"));
   view.rerender(<Dashboard directory={[]} openSettings={() => {}} />);
