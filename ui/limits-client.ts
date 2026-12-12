@@ -19,7 +19,7 @@ export type Provider = {
   enabled: boolean;
   automaticRefreshDue?: boolean;
   retryInMs?: number;
-  account?: { email?: string; plan?: string };
+  account?: { email?: string; plan?: string; region?: string };
   limits?: { name: string; windows: LimitWindow[] }[];
   accountError?: string;
   error?: string;
