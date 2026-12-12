@@ -56,7 +56,7 @@ function Window({ window }: { window: LimitWindow }) {
           aria-valuenow={percent} aria-valuetext={remaining}
           className="my-1 h-1.5 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full"
-            style={{ width: `${percent}%`, backgroundColor: "var(--usage-limit-fill, #fe6e36)" }} />
+            style={{ width: `${percent}%`, backgroundColor: "var(--usage-limit-fill, var(--foreground))" }} />
         </div>
       )}
       <p className="text-muted-foreground">Сброс {date(window.resetsAt)}</p>

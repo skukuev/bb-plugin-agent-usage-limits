@@ -11,6 +11,29 @@ const colors = new Map([
   ["pink", "#d6409f"],
 ]);
 
+function averageIconColor(image: HTMLImageElement) {
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+
+  context.drawImage(image, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+  let weight = 0;
+  for (let index = 0; index < data.length; index += 4) {
+    const alpha = data[index + 3];
+    red += data[index] * alpha;
+    green += data[index + 1] * alpha;
+    blue += data[index + 2] * alpha;
+    weight += alpha;
+  }
+  if (weight) return `rgb(${Math.round(red / weight)}, ${Math.round(green / weight)}, ${Math.round(blue / weight)})`;
+}
+
 export function useFaviconColor() {
   const [color, setColor] = useState<string>();
 
@@ -19,15 +42,32 @@ export function useFaviconColor() {
     const manifest = document.getElementById("app-manifest");
     if (!manifest) return;
 
+    const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
+    let image: HTMLImageElement | undefined;
+
     function readColor() {
+      if (image) image.onload = null;
       const match = manifest?.getAttribute("href")?.match(/\/manifest-([a-z]+)\.webmanifest$/);
-      setColor(match ? colors.get(match[1]) : undefined);
+      const selectedColor = match && colors.get(match[1]);
+      setColor(selectedColor || undefined);
+      if (selectedColor) return;
+
+      // Sample BB's base icon before it adds the unread notification badge.
+      const icon = new window.Image();
+      icon.onload = () => setColor(averageIconColor(icon));
+      icon.src = darkMode.matches ? "/favicon-32x32-dark.png" : "/favicon-32x32.png";
+      image = icon;
     }
 
     const observer = new window.MutationObserver(readColor);
     observer.observe(manifest, { attributeFilter: ["href"] });
+    darkMode.addEventListener("change", readColor);
     readColor();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      darkMode.removeEventListener("change", readColor);
+      if (image) image.onload = null;
+    };
   }, []);
 
   return color;
