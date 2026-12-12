@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.22.1'
+          cache: npm
+      - name: Set up Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
+          rustup override set 1.100.1
+      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - run: npm ci --include=dev
+      - run: npm run test:coverage
+      - run: npm exec -- tsc --noEmit
+      - run: cargo test --locked --manifest-path limits-server/Cargo.toml
+      - name: Measure Rust coverage
+        run: |
+          cargo llvm-cov --locked --manifest-path limits-server/Cargo.toml \
+            --json --summary-only --output-path coverage/rust.json
+      - run: cargo build --locked --release --manifest-path limits-server/Cargo.toml
+      - name: Build BB plugin
+        run: npm exec --yes --package=bb-app@0.52.0 -- bb plugin build .
+      - name: Generate coverage badges
+        run: |
+          mkdir -p coverage/badges
+          node .github/coverage-badges.mjs coverage/badges
+          cat coverage/badges/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-${{ github.sha }}
+          path: |
+            coverage/
+            !coverage/typescript/tmp/
+          if-no-files-found: error
+          overwrite: true
+
+  publish-coverage:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-${{ github.sha }}
+          path: coverage/
+      - name: Update README badges
+        run: |
+          git fetch origin main
+          if [[ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "main has advanced since this run"
+            exit 0
+          fi
+
+          cp coverage/badges/{typescript.svg,rust.svg,latest.md} docs/coverage/
+          if [[ ! -f docs/coverage/baseline.md ]]; then
+            cp coverage/badges/latest.md docs/coverage/baseline.md
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/coverage/
+          git diff --cached --quiet && exit 0
+          git commit -m 'Update coverage badges'
+          git push origin HEAD:refs/heads/main
