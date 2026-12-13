@@ -73,7 +73,7 @@ function Window({ window, language, t, formats }: {
         </div>
       )}
       <p className="text-muted-foreground">
-        {Number.isNaN(resetTime) ? t("resetTimeUnavailable") : `${t("resets")} ${formats.date.format(resetTime)}`}
+        {t("resets")} · {Number.isNaN(resetTime) ? t("unknown") : formats.date.format(resetTime)}
       </p>
       {window.codeUsedPercent != null && (
         <p className="text-muted-foreground">{t("kimiUsage")} {formats.percent.format(window.codeUsedPercent / 100)}</p>

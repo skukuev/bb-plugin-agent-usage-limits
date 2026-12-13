@@ -110,8 +110,9 @@ test("окна показывают оставшееся до сброса вр�
   assert.ok(view.getByText("Осталось Неизвестно · 1 дн 0 ч"));
   assert.ok(view.getByText("Осталось Неизвестно · 1 ч 0 мин"));
   assert.ok(view.getByText("Осталось Неизвестно · 0 мин"));
-  assert.equal(view.queryByText(/^Сброс .+ · /), null);
-  assert.equal(view.getAllByText("Время сброса неизвестно").length, 2);
+  assert.equal(view.getAllByText(/^Сброс · [0-9]/).length, 6);
+  assert.equal(view.queryByText(/^Сброс · .+ · /), null);
+  assert.equal(view.getAllByText("Сброс · Неизвестно").length, 2);
 });
 
 test("сортирует окна по длительности в пределах каждой группы", async (t) => {
