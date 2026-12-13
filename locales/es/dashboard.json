@@ -1,5 +1,15 @@
 {
   "messages": {
+    "machines": "Máquinas",
+    "machineActive": "Activa",
+    "machineOffline": "Sin conexión",
+    "machineUnverified": "Inicio de sesión sin verificar",
+    "machineCliMissing": "CLI no instalada",
+    "machineEmailUnavailable": "Correo no disponible",
+    "machineSignedOut": "Sesión cerrada",
+    "noActiveAccounts": "No hay cuentas activas",
+    "machineIssues": "Estado de máquinas de Antigravity",
+    "lastConfirmed": "Última confirmación",
     "heading": "Límites de uso por proveedor",
     "loading": "Cargando proveedores",
     "allDisabled": "Todos los proveedores están desactivados.",

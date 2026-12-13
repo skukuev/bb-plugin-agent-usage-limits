@@ -1,5 +1,15 @@
 {
   "messages": {
+    "machines": "Geräte",
+    "machineActive": "Aktiv",
+    "machineOffline": "Offline",
+    "machineUnverified": "Anmeldung nicht bestätigt",
+    "machineCliMissing": "CLI ist nicht installiert",
+    "machineEmailUnavailable": "E-Mail-Adresse fehlt",
+    "machineSignedOut": "Abgemeldet",
+    "noActiveAccounts": "Keine aktiven Konten",
+    "machineIssues": "Status der Antigravity-Geräte",
+    "lastConfirmed": "Zuletzt bestätigt",
     "heading": "Nutzungslimits nach Anbieter",
     "loading": "Anbieter werden geladen",
     "allDisabled": "Alle Anbieter sind deaktiviert.",

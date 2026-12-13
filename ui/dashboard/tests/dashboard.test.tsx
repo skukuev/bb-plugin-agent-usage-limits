@@ -334,3 +334,48 @@ test("new locales render their headings and provider-specific refresh labels", a
     view.unmount();
   }
 });
+
+test("карточки Antigravity показывают машины и обновляют выбранную учётную запись", async (t) => {
+  const agy = provider("agy", "Antigravity", {
+    accounts: [
+      {
+        accountId: "account-a",
+        account: { email: "first@example.test" },
+        updatedAt: "2026-12-12T10:00:00Z",
+        machines: [
+          { id: "server", name: "Server", status: "active" },
+          { id: "laptop", name: "Laptop", status: "offline", confirmedAt: "2026-12-12T10:00:00Z" },
+        ],
+      },
+      {
+        accountId: "account-b",
+        account: { email: "second@example.test" },
+        machines: [{ id: "desktop", name: "Desktop", status: "active" }],
+      },
+    ],
+  });
+  const reply = pendingResponse();
+  const secondReply = pendingResponse();
+  setup(t, {
+    "GET providers": [listing(agy)],
+    "GET limits/agy?account=account-a": [() => reply.promise],
+    "GET limits/agy?account=account-b": [() => secondReply.promise],
+  });
+  const view = dashboard();
+  const first = (await view.findByText("first@example.test")).closest("article")!;
+  const second = view.getByText("second@example.test").closest("article")!;
+  assert.ok(within(first).getByText("Server"));
+  assert.ok(within(first).getByText("Laptop"));
+  assert.ok(within(first).getByRole("img", { name: "Активна" }));
+  assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
+  assert.ok(within(second).getByText("Desktop"));
+
+  fireEvent.click(within(first).getByRole("button", { name: /Обновить/ }));
+  await waitFor(() => assert.equal(first.getAttribute("aria-busy"), "true"));
+  assert.equal(second.getAttribute("aria-busy"), "false");
+  fireEvent.click(within(second).getByRole("button", { name: /Обновить/ }));
+  await waitFor(() => assert.equal(second.getAttribute("aria-busy"), "true"));
+  secondReply.resolve(Response.json({ ...agy, accounts: agy.accounts!.slice(0, 1) }));
+  reply.resolve(Response.json({ ...agy, accounts: agy.accounts!.slice(0, 1) }));
+  await waitFor(() => assert.equal(view.queryByText("second@example.test") === null, true));
+});

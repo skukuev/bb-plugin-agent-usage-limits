@@ -3,7 +3,11 @@ import { buttonClass, message, request, type Provider } from "../limits-client";
 import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { useFaviconColor } from "./favicon-color";
 import { dashboardText, defaultDashboardLanguage, localizeProviderText, resolveDashboardLanguage } from "./language";
-import { ProviderCard } from "./provider-card";
+import { MachineIssues, ProviderCard } from "./provider-card";
+
+function refreshKey(providerId: string, accountId?: string) {
+  return accountId ? `${providerId}:${accountId}` : providerId;
+}
 
 export function Dashboard({ directory, openSettings }: {
   directory: readonly DirectoryProvider[];
@@ -16,11 +20,13 @@ export function Dashboard({ directory, openSettings }: {
   const [providers, setProviders] = useState<Provider[]>();
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
-  const refreshProvider = useRef<(id: string) => void>(() => {});
+  const refreshProvider = useRef<(id: string, accountId?: string) => void>(() => {});
 
   useEffect(() => {
     const lifetime = new AbortController();
-    const attempts = new Map<string, AbortController>();
+    const attempts = new Map<string, { id: string; controller: AbortController }>();
+    const lastResponse = new Map<string, number>();
+    let sequence = 0;
     const retries = new Map<string, number>();
     let visibility = new Map<string, boolean>();
     let listing = false;
@@ -30,9 +36,13 @@ export function Dashboard({ directory, openSettings }: {
       retries.delete(id);
     }
 
+    function refreshing(id: string) {
+      return [...attempts.values()].some((attempt) => attempt.id === id);
+    }
+
     function scheduleRetry(provider: Provider) {
       clearRetry(provider.id);
-      if (!provider.enabled || provider.retryInMs == null || attempts.has(provider.id)) return;
+      if (!provider.enabled || provider.retryInMs == null || refreshing(provider.id)) return;
       const timer = window.setTimeout(() => {
         retries.delete(provider.id);
         if (!document.hidden) void refresh(provider.id, "retry");
@@ -40,29 +50,34 @@ export function Dashboard({ directory, openSettings }: {
       retries.set(provider.id, timer);
     }
 
-    async function refresh(id: string, mode?: "automatic" | "retry") {
-      if (attempts.has(id) || visibility.get(id) !== true) return;
+    async function refresh(id: string, mode?: "automatic" | "retry", accountId?: string) {
+      const key = refreshKey(id, accountId);
+      if (attempts.has(key) || visibility.get(id) !== true) return;
+      const order = ++sequence;
       clearRetry(id);
       const attempt = new AbortController();
-      attempts.set(id, attempt);
+      const entry = { id, controller: attempt };
+      attempts.set(key, entry);
       setPending(new Set(attempts.keys()));
       let updated: Provider | undefined;
       try {
-        const suffix = mode ? `?mode=${mode}` : "";
+        const suffix = mode ? `?mode=${mode}` : accountId ? `?account=${encodeURIComponent(accountId)}` : "";
         updated = await request<Provider>(`limits/${encodeURIComponent(id)}${suffix}`, { signal: attempt.signal });
         const result = updated;
-        if (!attempt.signal.aborted) {
+        if (!attempt.signal.aborted && order >= (lastResponse.get(id) ?? 0)) {
+          lastResponse.set(id, order);
           setProviders((current) => current?.map((provider) => provider.id === id ? result : provider));
         }
       } catch (error) {
-        if (!attempt.signal.aborted) {
+        if (!attempt.signal.aborted && order >= (lastResponse.get(id) ?? 0)) {
+          lastResponse.set(id, order);
           setProviders((current) => current?.map((provider) => provider.id === id
             ? { ...provider, error: message(error) } : provider));
         }
       } finally {
-        if (attempts.get(id) === attempt) attempts.delete(id);
+        if (attempts.get(key) === entry) attempts.delete(key);
         if (!lifetime.signal.aborted) {
-          if (updated && !attempt.signal.aborted) scheduleRetry(updated);
+          if (updated && !attempt.signal.aborted && order === lastResponse.get(id)) scheduleRetry(updated);
           setPending(new Set(attempts.keys()));
         }
       }
@@ -79,15 +94,15 @@ export function Dashboard({ directory, openSettings }: {
         const changed = providers.filter((provider) => provider.enabled && !visibility.get(provider.id));
         const previousVisibility = visibility;
         visibility = new Map(providers.map((provider) => [provider.id, provider.enabled]));
-        for (const [id, attempt] of attempts) {
+        for (const [key, { id, controller }] of attempts) {
           if (!visibility.get(id)) {
-            attempt.abort();
-            attempts.delete(id);
+            controller.abort();
+            attempts.delete(key);
           }
         }
         setProviders((current) => providers.map((provider) => {
           const previous = current?.find(({ id }) => id === provider.id);
-          return previous && previous.enabled === provider.enabled && attempts.has(provider.id) ? previous : provider;
+          return previous && previous.enabled === provider.enabled && refreshing(provider.id) ? previous : provider;
         }));
         setError("");
         for (const provider of providers) scheduleRetry(provider);
@@ -102,13 +117,13 @@ export function Dashboard({ directory, openSettings }: {
       }
     }
 
-    refreshProvider.current = refresh;
+    refreshProvider.current = (id, accountId) => { void refresh(id, undefined, accountId); };
     void list();
     const timer = window.setInterval(() => { if (!document.hidden) void list(); }, 3000);
     return () => {
       window.clearInterval(timer);
       lifetime.abort();
-      attempts.forEach((attempt) => attempt.abort());
+      attempts.forEach(({ controller }) => controller.abort());
       retries.forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
@@ -128,8 +143,18 @@ export function Dashboard({ directory, openSettings }: {
           </div>
         )}
         {enabled?.map(({ provider, icon }) => (
-          <ProviderCard key={provider.id} provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
-            refresh={() => refreshProvider.current(provider.id)} />
+          <div key={provider.id} className="space-y-3">
+            {provider.accounts?.length ? provider.accounts.map((account) => (
+              <ProviderCard key={account.accountId} provider={{ ...provider, ...account }} language={language} icon={icon}
+                machines={account.machines}
+                pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
+                refresh={() => refreshProvider.current(provider.id, account.accountId)} />
+            )) : (
+              <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
+                refresh={() => refreshProvider.current(provider.id)} />
+            )}
+            {!!provider.machineIssues?.length && <MachineIssues issues={provider.machineIssues} language={language} />}
+          </div>
         ))}
       </main>
     </div>

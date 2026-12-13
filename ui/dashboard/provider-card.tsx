@@ -1,6 +1,6 @@
 import { experimental_ProviderIcon as ProviderIcon, type ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
 import { useState } from "react";
-import { buttonClass, request, type LimitWindow, type Provider } from "../limits-client";
+import { buttonClass, request, type LimitWindow, type Machine, type MachineIssue, type Provider } from "../limits-client";
 
 import { dashboardFormats, dashboardText, defaultDashboardLanguage, localizeProviderText, type DashboardLanguage, type DashboardText } from "./language";
 
@@ -135,8 +135,30 @@ function usageUrl(provider: Provider) {
   }
 }
 
-export function ProviderCard({ provider, icon, pending, refresh, language = defaultDashboardLanguage }: {
+const machineStatuses = {
+  active: "machineActive",
+  offline: "machineOffline",
+  unverified: "machineUnverified",
+  "cli-missing": "machineCliMissing",
+  "email-unavailable": "machineEmailUnavailable",
+  "profile-unavailable": "machineUnverified",
+  "signed-out": "machineSignedOut",
+} as const;
+
+export function MachineIssues({ issues, language }: { issues: MachineIssue[]; language: DashboardLanguage }) {
+  const t = dashboardText(language);
+  return (
+    <section className="break-words text-sm text-muted-foreground" aria-label={t("machineIssues")}>
+      <ul className="space-y-1">
+        {issues.map(({ id, name, status }) => <li key={id}>{name} · {t(machineStatuses[status])}</li>)}
+      </ul>
+    </section>
+  );
+}
+
+export function ProviderCard({ provider, icon, pending, refresh, machines, language = defaultDashboardLanguage }: {
   provider: Provider;
+  machines?: Machine[];
   language?: DashboardLanguage;
   icon: ExperimentalProviderIconProps["provider"];
   pending: boolean;
@@ -163,19 +185,45 @@ export function ProviderCard({ provider, icon, pending, refresh, language = defa
           </span>
         ) : (
           <button type="button" className={buttonClass}
-            aria-label={t("refreshProvider").replace("{provider}", () => provider.name)} onClick={refresh}>
+            aria-label={t("refreshProvider").replace("{provider}", () => machines ? `${provider.name} · ${provider.account?.email}` : provider.name)} onClick={refresh}>
             {t("refresh")}
           </button>
         )}
       </div>
       {provider.error && <p role="alert" className="break-words text-sm text-destructive">{localizeProviderText(provider.error, language)}</p>}
       {provider.accountError && <p role="alert" className="text-sm text-destructive">{localizeProviderText(provider.accountError, language)}</p>}
-      {provider.updatedAt && (
+      {provider.accounts?.length === 0 && !pending && <p className="text-sm text-muted-foreground">{t("noActiveAccounts")}</p>}
+      {machines && (
+        <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
+          <dt className="text-muted-foreground">{t("machines")}</dt>
+          <dd>
+            <ul className="space-y-1">
+              {machines.map(({ id, name, status, confirmedAt }) => {
+                const label = t(machineStatuses[status]);
+                const color = status === "active" ? "bg-green-600 dark:bg-green-400"
+                  : status === "offline" ? "bg-red-600 dark:bg-red-400" : "bg-muted-foreground";
+                return (
+                  <li key={id} className="flex items-start gap-2">
+                    <span role="img" aria-label={label} title={label} className={`mt-1.5 size-2 shrink-0 rounded-full ${color}`} />
+                    <span>{name}
+                      {status === "offline" && confirmedAt && (
+                        <span className="text-muted-foreground"> · {t("lastConfirmed")} {date(confirmedAt, t, formats)}</span>
+                      )}
+                      {status === "unverified" && <span className="text-muted-foreground"> · {label}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </dd>
+        </dl>
+      )}
+      {(provider.updatedAt || (machines && provider.account?.email)) && (
         <>
           <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
             <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
             <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
-            <dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd>
+            {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}
           </dl>
           {provider.limits?.length === 0 && <p className="text-sm text-muted-foreground">{t("noWindows")}</p>}
           {provider.limits?.map((group, index) => (

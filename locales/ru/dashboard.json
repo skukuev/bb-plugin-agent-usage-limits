@@ -1,5 +1,15 @@
 {
   "messages": {
+    "machines": "Машины",
+    "machineActive": "Активна",
+    "machineOffline": "Не в сети",
+    "machineUnverified": "Вход не проверен",
+    "machineCliMissing": "CLI не установлен",
+    "machineEmailUnavailable": "Почта недоступна",
+    "machineSignedOut": "Вход не выполнен",
+    "noActiveAccounts": "Нет активных учётных записей",
+    "machineIssues": "Статус машин Antigravity",
+    "lastConfirmed": "Последнее подтверждение",
     "heading": "Лимиты провайдеров",
     "loading": "Загрузка провайдеров",
     "allDisabled": "Все провайдеры выключены.",

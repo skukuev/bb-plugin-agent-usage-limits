@@ -13,10 +13,31 @@ export type RefreshPolicy = {
   retrySeconds: number;
 };
 
+export type Machine = {
+  id: string;
+  name: string;
+  status: "active" | "offline" | "unverified";
+  confirmedAt?: string;
+};
+
+export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "updatedAt"> & {
+  accountId: string;
+  account: { email: string; plan?: string };
+  machines: Machine[];
+};
+
+export type MachineIssue = {
+  id: string;
+  name: string;
+  status: "cli-missing" | "profile-unavailable" | "email-unavailable" | "signed-out" | "offline";
+};
+
 export type Provider = {
   id: string;
   name: string;
   enabled: boolean;
+  accounts?: AccountCard[];
+  machineIssues?: MachineIssue[];
   automaticRefreshDue?: boolean;
   retryInMs?: number;
   account?: { email?: string; plan?: string; region?: string };
