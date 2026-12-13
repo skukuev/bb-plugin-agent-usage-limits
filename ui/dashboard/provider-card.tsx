@@ -26,6 +26,17 @@ function timeUntilReset(time: number, t: DashboardText) {
   return `${minutes} ${t("minutes")}`;
 }
 
+const windowDurations = new Map([
+  ["5 ч", 5 * 60],
+  ["1 нед", 7 * 24 * 60],
+  ["1 мес", 30 * 24 * 60],
+]);
+
+function windowSortDuration({ durationMins, label }: LimitWindow) {
+  if (durationMins != null && Number.isFinite(durationMins) && durationMins > 0) return durationMins;
+  return (label && windowDurations.get(label)) || Number.MAX_VALUE;
+}
+
 function duration(window: LimitWindow, language: DashboardLanguage, t: DashboardText) {
   if (window.label) return localizeProviderText(window.label, language);
   const minutes = window.durationMins;
@@ -260,7 +271,11 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
           {provider.limits?.map((group, index) => (
             <section key={index} className="space-y-1">
               <h3 className="break-words text-sm font-medium">{group.name}</h3>
-              <ul className="space-y-1">{group.windows.map((window, index) => <Window key={index} window={window} language={language} t={t} formats={formats} />)}</ul>
+              <ul className="space-y-1">
+                {[...group.windows].sort((a, b) => windowSortDuration(a) - windowSortDuration(b)).map((window, index) => (
+                  <Window key={index} window={window} language={language} t={t} formats={formats} />
+                ))}
+              </ul>
             </section>
           ))}
         </>

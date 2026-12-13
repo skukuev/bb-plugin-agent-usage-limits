@@ -114,6 +114,37 @@ test("окна показывают оставшееся до сброса вр�
   assert.equal(view.getAllByText("Время сброса неизвестно").length, 2);
 });
 
+test("сортирует окна по длительности в пределах каждой группы", async (t) => {
+  setup(t, {
+    "GET providers": [listing(provider("agy", "Antigravity", {
+      ...snapshot("agy@example.test"),
+      limits: [
+        { name: "Claude and GPT models", windows: [
+          { remainingCount: 1 },
+          { durationMins: 10080, remainingCount: 2 },
+          { label: "5 ч", remainingCount: 3 },
+          { durationMins: 300, remainingCount: 4 },
+          { label: "Неизвестно", remainingCount: 5 },
+        ] },
+        { name: "Gemini Models", windows: [
+          { label: "1 мес", remainingCount: 6 },
+          { label: "1 нед", remainingCount: 7 },
+        ] },
+      ],
+    }))],
+  });
+
+  const view = dashboard();
+  const first = await view.findByRole("heading", { name: "Claude and GPT models" });
+  const second = view.getByRole("heading", { name: "Gemini Models" });
+  assert.deepEqual(view.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
+    ["Claude and GPT models", "Gemini Models"]);
+  const order = (heading: HTMLElement) => within(heading.parentElement!).getAllByRole("listitem")
+    .map((item) => Number(/Осталось (\d+)/.exec(item.textContent ?? "")?.[1]));
+  assert.deepEqual(order(first), [3, 4, 2, 1, 5]);
+  assert.deepEqual(order(second), [7, 6]);
+});
+
 test("при первом открытии карточки обновляются независимо", async (t) => {
   const codex = provider("codex", "Codex", { automaticRefreshDue: true });
   const kimi = provider("kimi", "Kimi Code", { automaticRefreshDue: true });
