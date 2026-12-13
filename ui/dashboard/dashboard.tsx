@@ -3,7 +3,7 @@ import { buttonClass, message, request, type Provider } from "../limits-client";
 import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { useFaviconColor } from "./favicon-color";
 import { dashboardText, defaultDashboardLanguage, localizeProviderText, resolveDashboardLanguage } from "./language";
-import { MachineIssues, ProviderCard } from "./provider-card";
+import { ProviderCard } from "./provider-card";
 
 function refreshKey(providerId: string, accountId?: string) {
   return accountId ? `${providerId}:${accountId}` : providerId;
@@ -144,8 +144,9 @@ export function Dashboard({ directory, openSettings }: {
         )}
         {enabled?.map(({ provider, icon }) => (
           <div key={provider.id} className="space-y-3">
-            {provider.accounts?.length ? provider.accounts.map((account) => (
-              <ProviderCard key={account.accountId} provider={{ ...provider, ...account }} language={language} icon={icon}
+            {provider.accounts?.length ? provider.accounts.map((account, index) => (
+              <ProviderCard key={account.accountId} language={language} icon={icon}
+                provider={{ ...provider, ...account, machineIssues: index === 0 ? provider.machineIssues : undefined }}
                 machines={account.machines}
                 pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
                 refresh={() => refreshProvider.current(provider.id, account.accountId)} />
@@ -153,7 +154,6 @@ export function Dashboard({ directory, openSettings }: {
               <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
                 refresh={() => refreshProvider.current(provider.id)} />
             )}
-            {!!provider.machineIssues?.length && <MachineIssues issues={provider.machineIssues} language={language} provider={provider.name} />}
           </div>
         ))}
       </main>

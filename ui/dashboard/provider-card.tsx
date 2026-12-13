@@ -160,14 +160,14 @@ const machineStatuses = {
   "signed-out": "machineSignedOut",
 } as const;
 
-export function MachineIssues({ issues, language, provider }: {
+function MachineIssues({ issues, language, provider }: {
   issues: MachineIssue[];
   language: DashboardLanguage;
   provider: string;
 }) {
   const t = dashboardText(language);
   return (
-    <section className="break-words text-sm text-muted-foreground" aria-label={t("machineIssues").replace("{provider}", () => provider)}>
+    <section className="break-words border-t border-border pt-2 text-sm text-muted-foreground" aria-label={t("machineIssues").replace("{provider}", () => provider)}>
       <ul className="space-y-1">
         {issues.map(({ id, name, status }) => <li key={id}>{name} · {t(machineStatuses[status])}</li>)}
       </ul>
@@ -252,6 +252,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
         </>
       )}
       {provider.id === "codex" && <Reset key={provider.accountId ?? provider.account?.email} provider={provider} refresh={refresh} t={t} formats={formats} />}
+      {!!provider.machineIssues?.length && <MachineIssues issues={provider.machineIssues} language={language} provider={provider.name} />}
     </article>
   );
 }

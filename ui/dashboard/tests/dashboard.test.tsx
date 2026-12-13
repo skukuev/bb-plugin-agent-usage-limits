@@ -344,8 +344,8 @@ test("dashboard languages localize the machine row and its separator", async (t)
     const view = dashboard();
     const title = await view.findByRole("heading", { name: heading });
     assert.equal(title.closest("main")?.lang, language);
-    assert.ok(view.getByRole("button", { name: refresh }));
-    assert.ok(view.getByRole("region", { name: /Codex/ }));
+    const codex = view.getByRole("button", { name: refresh }).closest("article")!;
+    assert.ok(within(codex).getByRole("region", { name: /Codex/ }));
     const machines = view.getByText(machinesLabel);
     assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
@@ -355,6 +355,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
 
 test("карточки Antigravity показывают машины и обновляют выбранную учётную запись", async (t) => {
   const agy = provider("agy", "Antigravity", {
+    machineIssues: [{ id: "tablet", name: "Tablet", status: "cli-missing" }],
     accounts: [
       {
         accountId: "account-a",
@@ -390,6 +391,8 @@ test("карточки Antigravity показывают машины и обно
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
   assert.ok(within(second).getByText("Desktop"));
+  assert.ok(within(first).getByText("Tablet · CLI не установлен"));
+  assert.equal(view.getAllByText("Tablet · CLI не установлен").length, 1);
 
   fireEvent.click(within(first).getByRole("button", { name: /Обновить/ }));
   await waitFor(() => assert.equal(first.getAttribute("aria-busy"), "true"));
