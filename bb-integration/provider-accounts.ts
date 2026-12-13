@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { antigravityContract } from "./antigravity-contract";
+import type { ProviderHostClient, ProviderId } from "./provider-contract";
 import type { AccountCard, Machine, MachineIssue, Provider, RefreshPolicy } from "../ui/limits-client";
 
 function accountId(email: string) {
@@ -12,6 +12,8 @@ type Snapshot = {
   updatedAt?: string;
   plan?: string;
   limits?: Provider["limits"];
+  region?: string;
+  resets?: Provider["resets"];
 };
 
 type Connection = {
@@ -29,10 +31,19 @@ type State = {
 };
 
 type Host = Awaited<ReturnType<BbPluginApi["sdk"]["hosts"]["list"]>>[number];
-type Options = { serverHostId?: string | null; policy: RefreshPolicy; mode?: string; target?: string };
+type Options = {
+  serverHostId?: string | null;
+  policy: RefreshPolicy;
+  mode?: string;
+  target?: string;
+  listHosts?: () => Promise<Host[]>;
+};
 
-const storageKey = "antigravity-accounts";
-const quotaError = "Antigravity CLI не вернул квоты. Проверьте вход через Google Account и agy usage --json.";
+const quotaErrors: Record<ProviderId, string> = {
+  agy: "Antigravity CLI не вернул квоты. Проверьте вход через Google Account и agy usage --json.",
+  codex: "Codex не вернул результат.",
+  kimi: "Локальный сервер Kimi Code не вернул данные.",
+};
 
 function accountCards(state: State, machines: Host[], offlineHosts: ReadonlySet<string>): AccountCard[] {
   const groups = new Map<string, AccountCard>();
@@ -43,9 +54,10 @@ function accountCards(state: State, machines: Host[], offlineHosts: ReadonlySet<
     const snapshot = state.snapshots[id];
     const account = groups.get(id) ?? {
       accountId: id,
-      account: { email: connection.email, plan: snapshot?.plan },
+      account: { email: connection.email, plan: snapshot?.plan, region: snapshot?.region },
       machines: [],
       limits: snapshot?.limits,
+      resets: snapshot?.resets,
       updatedAt: snapshot?.updatedAt,
     };
     const verified = connection.verified && !connection.reconnect && !offlineHosts.has(host.id);
@@ -62,14 +74,18 @@ function legacyState(provider: Provider, serverHostId?: string | null): State {
   const state: State = { snapshots: {}, connections: {} };
   const email = provider.account?.email?.trim();
   if (email) {
-    state.snapshots[accountId(email)] = { plan: provider.account?.plan, updatedAt: provider.updatedAt, limits: provider.limits };
+    state.snapshots[accountId(email)] = { plan: provider.account?.plan, region: provider.account?.region, updatedAt: provider.updatedAt, limits: provider.limits, resets: provider.resets };
     if (serverHostId) state.connections[serverHostId] = { email, verified: false };
   }
   return state;
 }
 
-export function antigravityAccounts(bb: BbPluginApi) {
-  const client = bb.hosts.experimental_client({ contract: antigravityContract });
+export function providerAccounts(
+  bb: BbPluginApi,
+  client: ProviderHostClient,
+  id: ProviderId,
+) {
+  const storageKey = id === "agy" ? "antigravity-accounts" : `provider-accounts:${id}`;
   let failures = new Set<string>();
   let failedAt: number | undefined;
   let active: AbortController | undefined;
@@ -88,7 +104,7 @@ export function antigravityAccounts(bb: BbPluginApi) {
 
   async function load(provider: Provider, options: Options) {
     const state = await bb.storage.kv.get<State>(storageKey) ?? legacyState(provider, options.serverHostId);
-    const machines = (await bb.sdk.hosts.list()).filter((host) => host.type === "persistent");
+    const machines = (await (options.listHosts ? options.listHosts() : bb.sdk.hosts.list())).filter((host) => host.type === "persistent");
     for (const host of machines) {
       if (host.status !== "connected" && state.connections[host.id]) offlineHosts.add(host.id);
     }
@@ -98,7 +114,7 @@ export function antigravityAccounts(bb: BbPluginApi) {
   function result(provider: Provider, state: State, machines: Host[], policy: RefreshPolicy): Provider {
     const accounts = accountCards(state, machines, offlineHosts);
     for (const account of accounts) {
-      if (failures.has(account.accountId)) account.error = quotaError;
+      if (failures.has(account.accountId)) account.error = quotaErrors[id];
     }
     const displayed = new Set(accounts.flatMap(({ machines }) => machines.map(({ id }) => id)));
     const machineIssues: MachineIssue[] = machines.flatMap(({ id, name, status }) => {
@@ -144,18 +160,18 @@ export function antigravityAccounts(bb: BbPluginApi) {
       }
       const issues: NonNullable<State["issues"]> = {};
       const checked = new Set<string>();
-      await Promise.all(machines.filter(({ status }) => status === "connected").map(async ({ id }) => {
-        const profile = await client.call("profile", {}, { hostId: id, signal, timeoutMs: 12000 }).catch(() => undefined);
+      await Promise.all(machines.filter(({ status }) => status === "connected").map(async ({ id: hostId }) => {
+        const profile = await client.call("profile", { provider: id }, { hostId, signal, timeoutMs: 28000 }).catch(() => undefined);
         if (profile?.status === "signed-in") {
-          checked.add(id);
-          state.connections[id] = { email: profile.email, verified: true, confirmedAt: new Date().toISOString() };
+          checked.add(hostId);
+          state.connections[hostId] = { email: profile.email, verified: true, confirmedAt: new Date().toISOString() };
         } else if (profile?.status === "signed-out") {
-          checked.add(id);
-          delete state.connections[id];
-          issues[id] = "signed-out";
+          checked.add(hostId);
+          delete state.connections[hostId];
+          issues[hostId] = "signed-out";
         } else {
-          if (state.connections[id]) state.connections[id].verified = false;
-          issues[id] = profile?.status ?? "profile-unavailable";
+          if (state.connections[hostId]) state.connections[hostId].verified = false;
+          issues[hostId] = profile?.status ?? "profile-unavailable";
         }
       }));
       signal.throwIfAborted();
@@ -170,12 +186,14 @@ export function antigravityAccounts(bb: BbPluginApi) {
           .sort((a, b) => Number(b.id === snapshot?.source) - Number(a.id === snapshot?.source));
         for (const host of candidates) {
           signal.throwIfAborted();
-          const quota = await client.call("quota", { email: account.account.email }, { hostId: host.id, signal, timeoutMs: 30000 }).catch(() => undefined);
+          const quota = await client.call("quota", { provider: id, email: account.account.email }, { hostId: host.id, signal, timeoutMs: 50000 }).catch(() => undefined);
           if (quota?.status === "ok") {
             state.snapshots[account.accountId] = {
               source: host.id,
               plan: quota.plan ?? snapshot?.plan,
               limits: quota.limits,
+              region: quota.region,
+              resets: quota.resets,
               updatedAt: new Date().toISOString(),
             };
             nextFailures.delete(account.accountId);
@@ -191,7 +209,9 @@ export function antigravityAccounts(bb: BbPluginApi) {
       if (signal.aborted) return before;
       for (const id of checked) offlineHosts.delete(id);
       failures = nextFailures;
-      failedAt = failures.size || Object.values(issues).some((issue) => issue !== "signed-out") ? Date.now() : undefined;
+      const verified = accounts.some((account) => account.machines.some((machine) => machine.status === "active"));
+      const discoveryFailed = !verified && Object.values(issues).includes("profile-unavailable");
+      failedAt = failures.size || discoveryFailed ? Date.now() : undefined;
     } catch (error) {
       if (signal.aborted) return before;
       throw error;
@@ -216,5 +236,17 @@ export function antigravityAccounts(bb: BbPluginApi) {
     return job;
   }
 
-  return { current, refresh, cancel };
+  async function lastQuotaSource(provider: Provider, options: Options) {
+    const { state, machines } = await load(provider, options);
+    const cards = accountCards(state, machines, offlineHosts).filter((card) =>
+      card.machines.some((machine) => machine.status === "active"));
+    const card = options.target ? cards.find((entry) => entry.accountId === options.target)
+      : cards.length === 1 ? cards[0] : undefined;
+    if (!card) return undefined;
+    const source = state.snapshots[card.accountId]?.source;
+    if (!source || !card.machines.some((machine) => machine.id === source && machine.status === "active")) return undefined;
+    return { accountId: card.accountId, email: card.account.email, hostId: source };
+  }
+
+  return { current, refresh, cancel, lastQuotaSource };
 }

@@ -17,6 +17,9 @@ function setup(t: TestContext, {
   quotas = { server: 20, laptop: 88, desktop: 70 } as Record<string, number>,
   legacy = {},
   policy = { freshnessSeconds: 120, retrySeconds: 0 },
+  providerIds = ["agy"],
+  profiles = {} as Record<string, "cli-missing" | "profile-unavailable">,
+  consume = async (_hostId: string): Promise<{ outcome: string }> => ({ outcome: "reset" }),
 } = {}) {
   const calls: string[] = [];
   const app = new Hono();
@@ -31,29 +34,38 @@ function setup(t: TestContext, {
       get: async (key: string) => storage.get(key),
       set: async (key: string, value: unknown) => { storage.set(key, structuredClone(value)); },
     } },
-    hosts: { experimental_client: () => ({ call: async (method: string, _input: unknown, { hostId }: { hostId: string }) => {
+    hosts: { experimental_client: () => ({ call: async (method: string, input: { provider: string }, { hostId }: { hostId: string }) => {
+      if (method === "resetCodex") return consume(hostId);
       if (method === "profile") {
+        if (profiles[hostId]) return { status: profiles[hostId] };
         return emails[hostId] ? { status: "signed-in", email: emails[hostId] } : { status: "signed-out" };
       }
       calls.push(hostId);
       if (quotas[hostId] === undefined) throw new Error("Quota unavailable");
-      return { status: "ok", limits: [{ name: "Models", windows: [{ remainingCount: quotas[hostId] }] }] };
+      return { status: "ok", region: input.provider === "kimi" ? "Международный" : undefined, limits: [{ name: "Models", windows: [{ remainingCount: quotas[hostId] }] }] };
     } }) },
     onDispose: () => {},
   } as unknown as BbPluginApi;
   registerUsageLimits(bb, async () => Response.json({
-    providers: [{ id: "agy", name: "Antigravity", enabled: true, ...legacy }],
+    providers: providerIds.map((id) => ({ id, name: id, enabled: true, ...legacy })),
     refreshPolicy: policy,
   }));
   return {
     calls, machines, emails, quotas,
+    reset(accountId: string, key: string) {
+      return app.request("/api/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Codex-Reset-Id": key },
+        body: JSON.stringify({ accountId }),
+      });
+    },
     async list() {
       const response = await app.request("/api/providers");
       assert.equal(response.status, 200);
       return (await response.json()).providers[0] as Antigravity;
     },
-    async refresh(query = "") {
-      const response = await app.request("/api/limits/agy" + query);
+    async refresh(query = "", provider = "agy") {
+      const response = await app.request("/api/limits/" + provider + query);
       assert.equal(response.status, 200);
       return response.json() as Promise<Antigravity>;
     },
@@ -138,4 +150,72 @@ test("показывает старый снимок как неподтверж
   assert.equal((await api.list()).automaticRefreshDue, false);
   await api.refresh("?mode=automatic");
   assert.deepEqual(api.calls, ["server"]);
+});
+
+test("Codex и Kimi используют одно правило группировки и сохраняют отдельные снимки", async (t) => {
+  const api = setup(t, {
+    machines: [machine("server"), machine("laptop")],
+    providerIds: ["codex", "kimi"],
+  });
+  const codex = await api.refresh("", "codex");
+  assert.deepEqual(codex.accounts[0].machines.map(({ name }) => name), ["server", "laptop"]);
+  assert.equal(codex.accounts[0].limits?.[0].windows[0].remainingCount, 20);
+
+  api.quotas.server = 42;
+  const kimi = await api.refresh("", "kimi");
+  assert.equal(kimi.accounts[0].limits?.[0].windows[0].remainingCount, 42);
+  assert.equal(kimi.accounts[0].account.region, "Международный");
+  assert.equal((await api.list()).accounts[0].limits?.[0].windows[0].remainingCount, 20);
+  assert.deepEqual(api.calls, ["server", "server"]);
+});
+
+test("после неопределённого сброса Codex сохраняет машину и ключ запроса", async (t) => {
+  const calls: string[] = [];
+  const key = "d9428888-122b-4ae1-b85b-ff0a824110d2";
+  const api = setup(t, {
+    machines: [machine("server"), machine("laptop"), machine("desktop")],
+    providerIds: ["codex"],
+    async consume(hostId) {
+      calls.push(hostId);
+      if (calls.length === 1) throw new Error("Response lost");
+      return { outcome: "alreadyRedeemed" };
+    },
+  });
+  const first = await api.refresh("", "codex");
+  const [account, other] = first.accounts;
+  assert.equal((await api.reset(account.accountId, key)).status, 503);
+
+  delete api.quotas.server;
+  const refreshed = await api.refresh("", "codex");
+  assert.equal(refreshed.accounts[0].limits?.[0].windows[0].remainingCount, 88);
+  assert.equal((await api.reset(other.accountId, key)).status, 409);
+  assert.deepEqual(await (await api.reset(account.accountId, key)).json(), { outcome: "alreadyRedeemed" });
+  assert.deepEqual(await (await api.reset(account.accountId, key)).json(), { outcome: "alreadyRedeemed" });
+  assert.deepEqual(calls, ["server", "server"]);
+});
+
+test("не отправляет сброс Codex с другой машины, если прежний источник квот офлайн", async (t) => {
+  const api = setup(t, {
+    machines: [machine("server"), machine("laptop")],
+    providerIds: ["codex"],
+    async consume() { assert.fail("Reset must not be sent"); },
+  });
+  const first = await api.refresh("", "codex");
+  api.machines[0].status = "disconnected";
+  const response = await api.reset(first.accounts[0].accountId, "d9428888-122b-4ae1-b85b-ff0a824110d2");
+  assert.deepEqual(await response.json(), { outcome: "sourceUnavailable" });
+});
+
+test("машина без CLI не блокирует автоматический опрос аккаунта на другой машине", async (t) => {
+  const api = setup(t, {
+    machines: [machine("server"), machine("laptop")],
+    providerIds: ["kimi"],
+    profiles: { laptop: "cli-missing" },
+    policy: { freshnessSeconds: 0, retrySeconds: 0 },
+  });
+  const result = await api.refresh("?mode=automatic", "kimi");
+  assert.equal(result.automaticRefreshDue, true);
+  assert.deepEqual(result.machineIssues, [{ id: "laptop", name: "laptop", status: "cli-missing" }]);
+  await api.refresh("?mode=automatic", "kimi");
+  assert.deepEqual(api.calls, ["server", "server"]);
 });

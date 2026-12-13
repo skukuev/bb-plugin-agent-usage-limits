@@ -10,7 +10,7 @@ type Reply = (init?: RequestInit) => Response | Promise<Response>;
 type Routes = Record<string, Reply[]>;
 
 function setup(t: TestContext, routes: Routes) {
-  const { window } = new JSDOM();
+  const { window } = new JSDOM("", { url: "http://bb.test" });
   const host = globalThis as typeof globalThis & { __bbPluginRuntime?: unknown };
   const globals = {
     window,
@@ -334,7 +334,9 @@ test("dashboard languages localize the machine row and its separator", async (t)
   setup(t, {
     "GET providers": cases.map(([dashboardLanguage]) => () => Response.json({
       dashboardLanguage,
-      providers: [provider("codex", "Codex"), agy],
+      providers: [provider("codex", "Codex", { machineIssues: [
+        { id: "desktop", name: "Desktop", status: "cli-missing" },
+      ] }), agy],
     })),
   });
 
@@ -343,6 +345,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
     const title = await view.findByRole("heading", { name: heading });
     assert.equal(title.closest("main")?.lang, language);
     assert.ok(view.getByRole("button", { name: refresh }));
+    assert.ok(view.getByRole("region", { name: /Codex/ }));
     const machines = view.getByText(machinesLabel);
     assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
@@ -396,4 +399,43 @@ test("карточки Antigravity показывают машины и обно
   secondReply.resolve(Response.json({ ...agy, accounts: agy.accounts!.slice(0, 1) }));
   reply.resolve(Response.json({ ...agy, accounts: agy.accounts!.slice(0, 1) }));
   await waitFor(() => assert.equal(view.queryByText("second@example.test") === null, true));
+});
+
+test("при повторном открытии карточки Codex сохраняет ключ незавершённого сброса", async (t) => {
+  const accountId = "codex-account";
+  const entry = provider("codex", "Codex", { accounts: [{
+    accountId,
+    account: { email: "agent@example.test" },
+    machines: [{ id: "server", name: "Server", status: "active" }],
+    resets: { availableCount: 1, credits: [] },
+  }] });
+  const keys: string[] = [];
+  const query = "GET limits/codex?account=" + accountId;
+  const window = setup(t, {
+    "GET providers": [listing(entry), listing(entry)],
+    [query]: [() => Response.json(entry), () => Response.json(entry)],
+    "POST reset": [
+      (init) => {
+        keys.push(new Headers(init?.headers).get("X-Codex-Reset-Id")!);
+        assert.deepEqual(JSON.parse(String(init?.body)), { accountId });
+        return Response.json({ error: "Unknown" }, { status: 503 });
+      },
+      (init) => {
+        keys.push(new Headers(init?.headers).get("X-Codex-Reset-Id")!);
+        return Response.json({ outcome: "alreadyRedeemed" });
+      },
+    ],
+  });
+  const confirm = t.mock.method(window, "confirm", () => true);
+  const first = dashboard();
+  fireEvent.click(await first.findByRole("button", { name: "Сбросить" }));
+  await first.findByText(/Результат действия неизвестен/);
+  first.unmount();
+  const reopened = dashboard();
+  fireEvent.click(await reopened.findByRole("button", { name: "Сбросить" }));
+  await reopened.findByText(/Этот сброс уже был применён/);
+  assert.equal(confirm.mock.callCount(), 1);
+  assert.equal(keys.length, 2);
+  assert.ok(keys[0]);
+  assert.equal(keys[0], keys[1]);
 });

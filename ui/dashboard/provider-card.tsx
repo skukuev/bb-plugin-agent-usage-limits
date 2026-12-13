@@ -75,27 +75,42 @@ const resetOutcomes: Record<string, Parameters<DashboardText>[0]> = {
   nothingToReset: "nothingToReset",
   noCredit: "noResetCredit",
   unknown: "resetUnknown",
+  sourceUnavailable: "resetSourceUnavailable",
 };
+
+function pendingReset(accountId: string | undefined, update?: string | null) {
+  if (!accountId) return undefined;
+  const item = `agent-usage-limits:reset:${accountId}`;
+  try {
+    if (update === null) window.sessionStorage.removeItem(item);
+    else if (update !== undefined) window.sessionStorage.setItem(item, update);
+    return window.sessionStorage.getItem(item) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function Reset({ provider, refresh, t, formats }: {
   provider: Provider; refresh: () => void; t: DashboardText; formats: Formats;
 }) {
   const [resetting, setResetting] = useState(false);
-  const [key, setKey] = useState<string>();
-  const [status, setStatus] = useState("");
+  const [key, setKey] = useState(() => pendingReset(provider.accountId));
+  const [status, setStatus] = useState(key ? "unknown" : "");
   const resets = provider.resets;
 
   async function reset() {
     if (!key && !window.confirm(t("confirmReset"))) return;
     const id = key ?? crypto.randomUUID();
+    pendingReset(provider.accountId, id);
     setKey(id);
     setResetting(true);
     try {
       const result = await request<{ outcome: string }>("reset", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Codex-Reset-Id": id },
-        body: "{}",
+        body: JSON.stringify({ accountId: provider.accountId }),
       });
+      pendingReset(provider.accountId, null);
       setKey(undefined);
       setStatus(result.outcome);
     } catch {
@@ -145,10 +160,14 @@ const machineStatuses = {
   "signed-out": "machineSignedOut",
 } as const;
 
-export function MachineIssues({ issues, language }: { issues: MachineIssue[]; language: DashboardLanguage }) {
+export function MachineIssues({ issues, language, provider }: {
+  issues: MachineIssue[];
+  language: DashboardLanguage;
+  provider: string;
+}) {
   const t = dashboardText(language);
   return (
-    <section className="break-words text-sm text-muted-foreground" aria-label={t("machineIssues")}>
+    <section className="break-words text-sm text-muted-foreground" aria-label={t("machineIssues").replace("{provider}", () => provider)}>
       <ul className="space-y-1">
         {issues.map(({ id, name, status }) => <li key={id}>{name} · {t(machineStatuses[status])}</li>)}
       </ul>
@@ -232,7 +251,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
           ))}
         </>
       )}
-      {provider.id === "codex" && <Reset key={provider.account?.email} provider={provider} refresh={refresh} t={t} formats={formats} />}
+      {provider.id === "codex" && <Reset key={provider.accountId ?? provider.account?.email} provider={provider} refresh={refresh} t={t} formats={formats} />}
     </article>
   );
 }

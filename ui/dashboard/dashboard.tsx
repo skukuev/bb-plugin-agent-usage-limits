@@ -153,7 +153,7 @@ export function Dashboard({ directory, openSettings }: {
               <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
                 refresh={() => refreshProvider.current(provider.id)} />
             )}
-            {!!provider.machineIssues?.length && <MachineIssues issues={provider.machineIssues} language={language} />}
+            {!!provider.machineIssues?.length && <MachineIssues issues={provider.machineIssues} language={language} provider={provider.name} />}
           </div>
         ))}
       </main>

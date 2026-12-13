@@ -20,9 +20,9 @@ export type Machine = {
   confirmedAt?: string;
 };
 
-export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "updatedAt"> & {
+export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "resets" | "updatedAt"> & {
   accountId: string;
-  account: { email: string; plan?: string };
+  account: { email: string; plan?: string; region?: string };
   machines: Machine[];
 };
 
@@ -34,6 +34,7 @@ export type MachineIssue = {
 
 export type Provider = {
   id: string;
+  accountId?: string;
   name: string;
   enabled: boolean;
   accounts?: AccountCard[];
@@ -45,7 +46,7 @@ export type Provider = {
   accountError?: string;
   error?: string;
   updatedAt?: string;
-  resets?: { availableCount: number; credits: { expiresAt?: number | string }[] };
+  resets?: { availableCount: number; credits: { expiresAt?: number | string | null }[] };
 };
 
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {

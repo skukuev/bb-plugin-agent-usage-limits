@@ -1,10 +1,14 @@
 import { fileURLToPath } from "node:url";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { antigravityAccounts } from "./antigravity";
+import { z } from "zod";
+import { providerAccounts } from "./provider-accounts";
+import { accountKey, providerContract, providerId, resetKey } from "./provider-contract";
 import type { Provider, RefreshPolicy } from "../ui/limits-client";
+import { codexReset } from "./codex-reset";
 import { registerWorker } from "./limits-process";
 
 const pluginDir = fileURLToPath(new URL("../", import.meta.url));
+const resetBody = z.strictObject({ accountId: accountKey.optional() });
 
 function dashboardResponse(response: Response) {
   return new Response(response.body, {
@@ -27,47 +31,49 @@ export default function activate(bb: BbPluginApi) {
 }
 
 export function registerUsageLimits(bb: BbPluginApi, request: (path: string, options?: RequestInit) => Promise<Response>) {
-  const antigravity = antigravityAccounts(bb);
-  bb.onDispose(antigravity.cancel);
+  const host = bb.hosts.experimental_client({ contract: providerContract });
+  const providers = new Map(providerId.options.map((id) => [id, providerAccounts(bb, host, id)]));
+  const reset = codexReset(bb, host);
+  bb.onDispose(() => providers.forEach((provider) => provider.cancel()));
   const forward = async (path: string, options?: RequestInit) =>
     dashboardResponse(await request(path, options));
 
-  const routes = ["/api/limits", "/api/providers", "/api/limits/codex", "/api/limits/kimi", "/api/limits/agy"];
-
+  const routes = ["/api/limits", "/api/providers", ...providerId.options.map((id) => `/api/limits/${id}`)];
   for (const path of routes) {
     bb.http.route("GET", path, async (context) => {
-      const mode = context.req.query("mode");
-      const suffix = path.startsWith("/api/limits/") && (mode === "automatic" || mode === "retry")
-        ? `?mode=${mode}` : "";
       try {
-        if (path === "/api/providers" || path === "/api/limits/agy" || path === "/api/limits") {
-          const response = await request("/api/providers");
-          if (!response.ok) return dashboardResponse(response);
-          const data: { providers: Provider[]; refreshPolicy: RefreshPolicy } = await response.json();
-          const caller = bb.http.experimental_caller(context);
-          const options = { policy: data.refreshPolicy, serverHostId: caller.kind === "owner" ? caller.serverHostId : null };
-          const provider = data.providers.find(({ id }) => id === "agy");
-          if (path === "/api/limits/agy") {
-            if (!provider) return jsonError(404, "Провайдер не найден.");
-            const target = context.req.query("account");
-            if (target !== undefined && !/^[a-f0-9]{64}$/.test(target)) return jsonError(400, "Invalid account.");
-            return dashboardResponse(Response.json(await antigravity.refresh(provider, { ...options, mode, target })));
-          }
-          if (path === "/api/providers") {
-            if (provider?.enabled) {
-              const current = await antigravity.current(provider, options);
-              data.providers = data.providers.map((entry) => entry === provider ? current : entry);
+        const response = await request("/api/providers");
+        if (!response.ok) return dashboardResponse(response);
+        const data: { providers: Provider[]; refreshPolicy: RefreshPolicy } = await response.json();
+        const caller = bb.http.experimental_caller(context);
+        let machines: ReturnType<typeof bb.sdk.hosts.list> | undefined;
+        const options = {
+          policy: data.refreshPolicy,
+          serverHostId: caller.kind === "owner" ? caller.serverHostId : null,
+          listHosts: () => machines ??= bb.sdk.hosts.list(),
+        };
+        if (path === "/api/providers" || path === "/api/limits") {
+          const listing = await Promise.all(data.providers.map(async (entry) => {
+            const id = providerId.safeParse(entry.id);
+            const service = id.success ? providers.get(id.data) : undefined;
+            if (!service) return entry;
+            try {
+              return path === "/api/providers" ? await service.current(entry, options) : await service.refresh(entry, options);
+            } catch {
+              return { ...entry, error: "The dashboard server is unavailable." };
             }
-            return dashboardResponse(Response.json(data));
-          }
-          const providers = await Promise.all(data.providers.map(async (entry) => {
-            if (entry.id === "agy") return antigravity.refresh(entry, options);
-            const result = await request(`/api/limits/${encodeURIComponent(entry.id)}`);
-            return result.ok ? result.json() : entry;
           }));
-          return dashboardResponse(Response.json({ updatedAt: new Date().toISOString(), providers }));
+          return dashboardResponse(Response.json(path === "/api/providers"
+            ? { ...data, providers: listing }
+            : { updatedAt: new Date().toISOString(), providers: listing }));
         }
-        return await forward(path + suffix);
+        const id = providerId.parse(path.slice("/api/limits/".length));
+        const provider = data.providers.find((entry) => entry.id === id);
+        if (!provider) return jsonError(404, "Провайдер не найден.");
+        const target = context.req.query("account");
+        if (target !== undefined && !accountKey.safeParse(target).success) return jsonError(400, "Invalid account.");
+        const result = await providers.get(id)!.refresh(provider, { ...options, target, mode: context.req.query("mode") });
+        return dashboardResponse(Response.json(result));
       } catch {
         return jsonError(503, "The dashboard server is unavailable.");
       }
@@ -81,12 +87,12 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
         return jsonError(403, "Open the plugin settings to change options.");
       }
       let body: string;
-      let disableAntigravity = false;
+      let disabled: unknown;
       try {
         body = await context.req.text();
         const payload = JSON.parse(body);
         if (typeof payload !== "object" || payload === null) throw new Error();
-        disableAntigravity = path === "/api/providers" && payload.id === "agy" && payload.enabled === false;
+        if (path === "/api/providers" && payload.enabled === false) disabled = payload.id;
       } catch {
         return jsonError(400, "Invalid settings update.");
       }
@@ -96,7 +102,8 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
           headers: { "Content-Type": "application/json" },
           body,
         });
-        if (result.ok && disableAntigravity) antigravity.cancel();
+        const id = providerId.safeParse(disabled);
+        if (result.ok && id.success) providers.get(id.data)?.cancel();
         return result;
       } catch {
         return jsonError(503, "The dashboard server is unavailable. Try saving again.");
@@ -110,12 +117,24 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
     if (!key || (fetchSite && fetchSite !== "same-origin")) {
       return jsonError(403, "Откройте дашборд для сброса лимита.");
     }
+    if (!resetKey.safeParse(key).success) return jsonError(400, "Invalid reset key.");
+    const body = resetBody.safeParse(await context.req.json().catch(() => undefined));
+    if (!body.success) return jsonError(400, "Invalid account.");
+    const { accountId } = body.data;
     try {
-      return await forward("/api/reset", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Codex-Reset-Id": key },
-        body: "{}",
-      });
+      const response = await request("/api/providers");
+      if (!response.ok) return dashboardResponse(response);
+      const data: { providers: Provider[]; refreshPolicy: RefreshPolicy } = await response.json();
+      const codex = data.providers.find(({ id }) => id === "codex");
+      if (!codex?.enabled) return jsonError(409, "Адаптер Codex отключён.");
+      const caller = bb.http.experimental_caller(context);
+      const result = await reset(key.toLowerCase(), accountId, () => providers.get("codex")!.lastQuotaSource(codex, {
+        policy: data.refreshPolicy,
+        serverHostId: caller.kind === "owner" ? caller.serverHostId : null,
+        target: accountId,
+      }));
+      if ("conflict" in result) return jsonError(409, "Reset key is assigned to another account.");
+      return dashboardResponse(Response.json(result));
     } catch {
       return jsonError(503, "Сервер дашборда не подтвердил результат. Повторите тот же запрос сброса.");
     }

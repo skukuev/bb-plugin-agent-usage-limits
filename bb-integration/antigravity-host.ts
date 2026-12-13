@@ -1,17 +1,17 @@
 import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { homedir, tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
-import { experimental_defineHostEntry, experimental_killProcessesWithCwdUnder } from "@get-bb/plugin-sdk/host";
+import { experimental_killProcessesWithCwdUnder } from "@get-bb/plugin-sdk/host";
 import { z } from "zod";
-import { antigravityContract, type Profile, type Quota } from "./antigravity-contract";
+import { cliEnvironment, cliExecutable } from "./host-process";
+import { sameAccount, type HostAdapter, type Profile, type Quota } from "./provider-contract";
 
 const exec = promisify(execFile);
-const cli = process.env.PROVIDER_LIMITS_AGY_CLI || "agy";
-const path = [join(homedir(), ".npm-global", "bin"), join(homedir(), ".local", "bin"), process.env.PATH ?? ""].join(delimiter);
-const env = { ...process.env, PATH: path, TERM: "xterm-256color" };
+const cli = cliExecutable("agy");
+const env = { ...cliEnvironment(), TERM: "xterm-256color" };
 
 async function profile(signal: AbortSignal): Promise<Profile> {
   try {
@@ -109,29 +109,21 @@ async function readPlan(email: string, signal: AbortSignal) {
   }
 }
 
-function sameAccount(result: Profile, email: string) {
-  return result.status === "signed-in" && result.email.trim().toLowerCase() === email;
-}
-
-export default experimental_defineHostEntry({
-  contract: antigravityContract,
-  handlers: {
-    profile: (_, context) => profile(AbortSignal.any([context.signal, context.lifecycle.signal])),
-    async quota({ email }, context): Promise<Quota | { status: "quota-unavailable" }> {
-      const signal = AbortSignal.any([context.signal, context.lifecycle.signal]);
-      const expected = email.trim().toLowerCase();
-      try {
-        if (sameAccount(await profile(signal), expected)) {
-          const [limits, plan] = await Promise.all([
-            readLimits(signal).catch(() => undefined),
-            readPlan(expected, signal).catch(() => undefined),
-          ]);
-          if (limits && sameAccount(await profile(signal), expected)) return { status: "ok", limits, plan };
-        }
-      } catch {
-        signal.throwIfAborted();
+export const antigravity: HostAdapter = {
+  profile,
+  async quota(email, signal) {
+    const expected = email.trim().toLowerCase();
+    try {
+      if (sameAccount(await profile(signal), expected)) {
+        const [limits, plan] = await Promise.all([
+          readLimits(signal).catch(() => undefined),
+          readPlan(expected, signal).catch(() => undefined),
+        ]);
+        if (limits && sameAccount(await profile(signal), expected)) return { status: "ok", limits, plan };
       }
-      return { status: "quota-unavailable" };
-    },
+    } catch {
+      signal.throwIfAborted();
+    }
+    return { status: "quota-unavailable" };
   },
-});
+};
