@@ -399,6 +399,7 @@ test("карточки Antigravity показывают машины и обно
         machines: [
           { id: "server", name: "Server", status: "active" },
           { id: "laptop", name: "Laptop", status: "offline", confirmedAt: "2026-12-12T10:00:00Z" },
+          { id: "workspace", name: "Workspace", status: "unverified" },
         ],
       },
       {
@@ -422,11 +423,13 @@ test("карточки Antigravity показывают машины и обно
   assert.ok(within(first).getByText("Laptop"));
   const machines = within(first).getByText("Машины");
   assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, "Обновлено");
-  assert.match(machines.nextElementSibling?.textContent ?? "", /^Server, Laptop · Последнее подтверждение /);
+  assert.equal(machines.nextElementSibling?.textContent, "Server, Laptop, Workspace, Tablet, Phone");
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }).classList.contains("bg-muted-foreground"));
   assert.ok(within(first).getByRole("img", { name: "Вход не выполнен" }).classList.contains("bg-muted-foreground"));
-  assert.ok(within(first).getByRole("img", { name: "Вход не проверен" }).classList.contains("bg-destructive"));
+  const unverified = within(first).getAllByRole("img", { name: "Вход не проверен" });
+  assert.ok(unverified[0].classList.contains("bg-muted-foreground"));
+  assert.ok(unverified[1].classList.contains("bg-destructive"));
   assert.ok(within(second).getByRole("img", { name: "Почта недоступна" }).classList.contains("bg-destructive"));
   assert.ok(within(second).getByText("Desktop"));
   const machineError = within(first).getByRole("alert");

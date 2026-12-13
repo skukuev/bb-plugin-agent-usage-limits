@@ -9,7 +9,6 @@
     "machineSignedOut": "Déconnectée",
     "noActiveAccounts": "Aucun compte actif",
     "machineIssues": "Erreurs des machines {provider}",
-    "lastConfirmed": "Dernière confirmation",
     "heading": "Limites d’utilisation par fournisseur",
     "loading": "Chargement des fournisseurs",
     "allDisabled": "Tous les fournisseurs sont désactivés.",

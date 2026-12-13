@@ -244,7 +244,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
             <>
               <dt className="text-muted-foreground">{t("machines")}</dt>
               <dd>
-                {[...machineRows.values()].map(({ id, name, status, confirmedAt }, index) => {
+                {[...machineRows.values()].map(({ id, name, status }, index) => {
                   const label = t(machineStatuses[status]);
                   const color = status === "active" ? "bg-green-600 dark:bg-green-400"
                     : isMachineIssueError(status) ? "bg-destructive" : "bg-muted-foreground";
@@ -253,10 +253,6 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
                       {index > 0 && t("machineSeparator")}
                       <span role="img" aria-label={label} title={label} className={`me-1.5 inline-block size-2 rounded-full align-middle ${color}`} />
                       <span>{name}</span>
-                      {status === "offline" && confirmedAt && (
-                        <span className="text-muted-foreground"> · {t("lastConfirmed")} {date(confirmedAt, t, formats)}</span>
-                      )}
-                      {status === "unverified" && <span className="text-muted-foreground"> · {label}</span>}
                     </Fragment>
                   );
                 })}

@@ -9,7 +9,6 @@
     "machineSignedOut": "ログアウト済み",
     "noActiveAccounts": "アクティブなアカウントがありません",
     "machineIssues": "{provider} マシンのエラー",
-    "lastConfirmed": "最終確認",
     "heading": "プロバイダーの使用量上限",
     "loading": "プロバイダーを読み込み中",
     "allDisabled": "すべてのプロバイダーが無効です。",

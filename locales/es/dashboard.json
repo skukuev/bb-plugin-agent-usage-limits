@@ -9,7 +9,6 @@
     "machineSignedOut": "Sesión cerrada",
     "noActiveAccounts": "No hay cuentas activas",
     "machineIssues": "Errores en las máquinas de {provider}",
-    "lastConfirmed": "Última confirmación",
     "heading": "Límites de uso por proveedor",
     "loading": "Cargando proveedores",
     "allDisabled": "Todos los proveedores están desactivados.",

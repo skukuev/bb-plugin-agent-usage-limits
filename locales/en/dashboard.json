@@ -9,7 +9,6 @@
     "machineSignedOut": "Signed out",
     "noActiveAccounts": "No active accounts",
     "machineIssues": "Machine errors for {provider}",
-    "lastConfirmed": "Last confirmed",
     "heading": "Provider usage limits",
     "loading": "Loading providers",
     "allDisabled": "All providers are disabled.",

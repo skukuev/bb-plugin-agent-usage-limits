@@ -9,7 +9,6 @@
     "machineSignedOut": "未登录",
     "noActiveAccounts": "没有活跃账号",
     "machineIssues": "{provider} 机器错误",
-    "lastConfirmed": "上次确认",
     "heading": "服务商用量限额",
     "loading": "正在加载服务商",
     "allDisabled": "所有服务商均已停用。",
