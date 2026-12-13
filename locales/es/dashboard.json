@@ -24,6 +24,7 @@
     "remaining": "Restante",
     "remainingQuota": "Cuota restante",
     "resets": "Se restablece",
+    "resetTimeUnavailable": "Hora de restablecimiento desconocida",
     "kimiUsage": "Uso de Kimi Code",
     "resetApplied": "Se aplicó el restablecimiento.",
     "resetAlreadyApplied": "Este restablecimiento ya se aplicó.",

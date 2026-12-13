@@ -94,7 +94,11 @@ fn displays_independent_provider_snapshots_and_preserves_wire_format() {
         50.0
     );
     assert_eq!(providers[2]["account"]["plan"], "Pro");
-    assert_eq!(providers[2]["limits"][0]["windows"][1]["remainingCount"], 7);
+    let windows = providers[2]["limits"][0]["windows"].as_array().unwrap();
+    assert_eq!(windows[0]["label"], "5 ч");
+    assert_eq!(windows[0]["resetsAt"], "2026-12-13T16:00:00Z");
+    assert_eq!(windows[1]["remainingCount"], 7);
+    assert_eq!(windows[1]["resetsAt"], Value::Null);
 }
 
 #[test]

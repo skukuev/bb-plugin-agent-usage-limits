@@ -111,7 +111,7 @@ test("окна показывают оставшееся до сброса вр�
   assert.ok(view.getByText("Осталось Неизвестно · 1 ч 0 мин"));
   assert.ok(view.getByText("Осталось Неизвестно · 0 мин"));
   assert.equal(view.queryByText(/^Сброс .+ · /), null);
-  assert.equal(view.getAllByText("Сброс Неизвестно").length, 2);
+  assert.equal(view.getAllByText("Время сброса неизвестно").length, 2);
 });
 
 test("при первом открытии карточки обновляются независимо", async (t) => {

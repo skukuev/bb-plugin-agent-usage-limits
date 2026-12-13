@@ -42,7 +42,7 @@ fn quota_group(group: &Value) -> Option<Value> {
         .filter_map(|bucket| {
             let label = match bucket["window"].as_str() {
                 Some("weekly") => "1 нед",
-                Some("five_hour") => "5 ч",
+                Some("5h" | "five_hour") => "5 ч",
                 _ => "Неизвестно",
             };
             let mut window = json!({"label": label, "name": bucket["name"], "resetsAt": bucket["reset_time"].as_str()});

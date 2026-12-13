@@ -24,6 +24,7 @@
     "remaining": "Осталось",
     "remainingQuota": "Остаток лимита",
     "resets": "Сброс",
+    "resetTimeUnavailable": "Время сброса неизвестно",
     "kimiUsage": "Использовано Kimi Code",
     "resetApplied": "Сброс применён.",
     "resetAlreadyApplied": "Этот сброс уже был применён.",

@@ -6,7 +6,7 @@ const args = process.argv.slice(2);
 if (args[0] === "usage") {
   assert.deepEqual(args, ["usage", "--json"]);
   console.log(JSON.stringify({ status: "SUCCESS", command: { name: "usage", data: { groups: [
-    { name: "Models", buckets: [{ window: "five_hour", remaining_fraction: 0.75 }, { remaining_count: 7 }] },
+    { name: "Models", buckets: [{ window: "5h", remaining_fraction: 0.75, reset_time: "2026-12-13T16:00:00Z" }, { remaining_count: 7 }] },
   ] } } }));
 } else {
   assert.equal(args[0], "--settings");

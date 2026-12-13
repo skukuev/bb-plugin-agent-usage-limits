@@ -16,8 +16,7 @@ function date(value: number | string | null | undefined, t: DashboardText, forma
   return Number.isNaN(time) ? t("unknown") : formats.date.format(time);
 }
 
-function timeUntilReset(value: LimitWindow["resetsAt"], t: DashboardText) {
-  const time = timestamp(value);
+function timeUntilReset(time: number, t: DashboardText) {
   if (Number.isNaN(time)) return null;
   const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
   const days = Math.floor(minutes / 1440);
@@ -46,7 +45,8 @@ function Window({ window, language, t, formats }: {
   const remaining = percent == null
     ? window.remainingCount == null ? t("unknown") : `${formats.number.format(window.remainingCount)} ${t("requests")}`
     : formats.percent.format(percent / 100);
-  const untilReset = timeUntilReset(window.resetsAt, t);
+  const resetTime = timestamp(window.resetsAt);
+  const untilReset = timeUntilReset(resetTime, t);
   return (
     <li className="rounded-md border border-border p-2 text-sm">
       <div className="flex flex-wrap justify-between gap-x-3">
@@ -61,7 +61,9 @@ function Window({ window, language, t, formats }: {
             style={{ width: `${percent}%`, backgroundColor: "var(--usage-limit-fill, var(--foreground))" }} />
         </div>
       )}
-      <p className="text-muted-foreground">{t("resets")} {date(window.resetsAt, t, formats)}</p>
+      <p className="text-muted-foreground">
+        {Number.isNaN(resetTime) ? t("resetTimeUnavailable") : `${t("resets")} ${formats.date.format(resetTime)}`}
+      </p>
       {window.codeUsedPercent != null && (
         <p className="text-muted-foreground">{t("kimiUsage")} {formats.percent.format(window.codeUsedPercent / 100)}</p>
       )}

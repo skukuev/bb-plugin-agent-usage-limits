@@ -48,7 +48,8 @@ async function readLimits(signal: AbortSignal): Promise<Quota["limits"]> {
   const { stdout } = await exec(cli, ["usage", "--json"], { env, signal, timeout: 12000, maxBuffer: 256 * 1024 });
   return usage.parse(JSON.parse(stdout)).command.data.groups.flatMap(({ name, buckets }) => {
     const windows = (buckets ?? []).flatMap<Quota["limits"][number]["windows"][number]>((bucket) => {
-      const label = bucket.window === "five_hour" ? "5 ч" : bucket.window === "weekly" ? "1 нед" : "Неизвестно";
+      const label = bucket.window === "5h" || bucket.window === "five_hour" ? "5 ч"
+        : bucket.window === "weekly" ? "1 нед" : "Неизвестно";
       const fraction = bucket.remaining_fraction;
       const window = { label, resetsAt: bucket.reset_time ?? null };
       if (fraction != null && fraction >= 0 && fraction <= 1) return [{ ...window, usedPercent: (1 - fraction) * 100 }];

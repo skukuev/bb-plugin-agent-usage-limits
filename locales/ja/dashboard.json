@@ -24,6 +24,7 @@
     "remaining": "残り",
     "remainingQuota": "残りの使用枠",
     "resets": "リセット日時",
+    "resetTimeUnavailable": "リセット時刻は不明です",
     "kimiUsage": "Kimi Code の使用量",
     "resetApplied": "リセットしました。",
     "resetAlreadyApplied": "このリセットはすでに適用済みです。",
