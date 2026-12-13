@@ -142,31 +142,20 @@ export function Dashboard({ directory, openSettings }: {
             <button type="button" className={buttonClass} onClick={openSettings}>{t("openSettings")}</button>
           </div>
         )}
-        {enabled?.map(({ provider, icon }) => {
-          const inactive = new Map(provider.machineIssues?.filter(({ status }) => status === "cli-missing")
-            .map(({ id, name }) => [id, { id, name, status: "inactive" as const }]));
-          const assigned = new Set(provider.accounts?.flatMap(({ machines }) => machines.map(({ id }) => id)));
-          const unassigned = [...inactive.values()].filter(({ id }) => !assigned.has(id));
-          const machineIssues = provider.machineIssues?.filter(({ status }) => status !== "cli-missing");
-          return (
-            <div key={provider.id} className="space-y-3">
-              {provider.accounts?.length ? provider.accounts.map((account, index) => (
-                <ProviderCard key={account.accountId} language={language} icon={icon}
-                  provider={{ ...provider, ...account, machineIssues: index === 0 ? machineIssues : undefined }}
-                  machines={[
-                    ...account.machines.map((machine) => inactive.get(machine.id) ?? machine),
-                    ...(index === 0 ? unassigned : []),
-                  ]}
-                  pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
-                  refresh={() => refreshProvider.current(provider.id, account.accountId)} />
-              )) : (
-                <ProviderCard provider={{ ...provider, machineIssues }} language={language} icon={icon}
-                  machines={unassigned.length ? unassigned : undefined} pending={pending.has(provider.id)}
-                  refresh={() => refreshProvider.current(provider.id)} />
-              )}
-            </div>
-          );
-        })}
+        {enabled?.map(({ provider, icon }) => (
+          <div key={provider.id} className="space-y-3">
+            {provider.accounts?.length ? provider.accounts.map((account, index) => (
+              <ProviderCard key={account.accountId} language={language} icon={icon}
+                provider={{ ...provider, ...account, machineIssues: index === 0 ? provider.machineIssues : undefined }}
+                machines={account.machines}
+                pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
+                refresh={() => refreshProvider.current(provider.id, account.accountId)} />
+            )) : (
+              <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
+                refresh={() => refreshProvider.current(provider.id)} />
+            )}
+          </div>
+        ))}
       </main>
     </div>
   );

@@ -215,7 +215,31 @@ test("машина без CLI не блокирует автоматически
   });
   const result = await api.refresh("?mode=automatic", "kimi");
   assert.equal(result.automaticRefreshDue, true);
-  assert.deepEqual(result.machineIssues, [{ id: "laptop", name: "laptop", status: "cli-missing" }]);
+  assert.deepEqual(result.machineIssues, []);
   await api.refresh("?mode=automatic", "kimi");
   assert.deepEqual(api.calls, ["server", "server"]);
+});
+
+test("скрывает ранее связанную машину без CLI и помечает сбой проверки входа как ошибку", async (t) => {
+  const profiles: Record<string, "cli-missing" | "profile-unavailable"> = {};
+  const api = setup(t, {
+    machines: [machine("server"), machine("laptop")],
+    providerIds: ["codex"],
+    profiles,
+  });
+  const first = await api.refresh("", "codex");
+  assert.equal(first.accounts[0].machines.length, 2);
+
+  profiles.laptop = "profile-unavailable";
+  const failed = await api.refresh("", "codex");
+  assert.equal(failed.accounts[0].machines.find(({ id }) => id === "laptop")?.status, "error");
+  assert.deepEqual(failed.machineIssues, [{ id: "laptop", name: "laptop", status: "profile-unavailable" }]);
+
+  profiles.laptop = "cli-missing";
+  const missing = await api.refresh("", "codex");
+  assert.deepEqual(missing.accounts[0].machines.map(({ id }) => id), ["server"]);
+  assert.deepEqual(missing.machineIssues, []);
+
+  api.machines[1].status = "disconnected";
+  assert.deepEqual((await api.refresh("", "codex")).machineIssues, []);
 });

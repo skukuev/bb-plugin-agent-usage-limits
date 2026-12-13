@@ -335,8 +335,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
     "GET providers": cases.map(([dashboardLanguage]) => () => Response.json({
       dashboardLanguage,
       providers: [provider("codex", "Codex", { machineIssues: [
-        { id: "desktop", name: "Desktop", status: "cli-missing" },
-        { id: "laptop", name: "Laptop", status: "profile-unavailable" },
+        { id: "desktop", name: "Desktop", status: "profile-unavailable" },
       ] }), agy],
     })),
   });
@@ -346,10 +345,8 @@ test("dashboard languages localize the machine row and its separator", async (t)
     const title = await view.findByRole("heading", { name: heading });
     assert.equal(title.closest("main")?.lang, language);
     const codex = view.getByRole("button", { name: refresh }).closest("article")!;
-    const diagnostics = within(codex).getByRole("region", { name: /Codex/ });
-    assert.equal(diagnostics.textContent?.includes("Desktop"), false);
-    assert.equal(within(codex).getByText(machinesLabel).nextElementSibling?.textContent, "Desktop");
-    const machines = view.getAllByText(machinesLabel).find((row) => row.closest("article") !== codex)!;
+    assert.ok(within(codex).getByRole("region", { name: /Codex/ }));
+    const machines = view.getByText(machinesLabel);
     assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
     view.unmount();
@@ -358,7 +355,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
 
 test("карточки Antigravity показывают машины и обновляют выбранную учётную запись", async (t) => {
   const agy = provider("agy", "Antigravity", {
-    machineIssues: [{ id: "tablet", name: "Tablet", status: "cli-missing" }],
+    machineIssues: [{ id: "tablet", name: "Tablet", status: "profile-unavailable" }],
     accounts: [
       {
         accountId: "account-a",
@@ -394,9 +391,11 @@ test("карточки Antigravity показывают машины и обно
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
   assert.ok(within(second).getByText("Desktop"));
-  assert.ok(within(first).getByRole("img", { name: "Неактивна" }));
-  assert.equal(view.getAllByText("Tablet").length, 1);
-  assert.equal(view.queryByText(/CLI не установлен/), null);
+  const machineError = within(first).getByRole("alert");
+  assert.equal(machineError.textContent, "Tablet · Вход не проверен");
+  assert.ok(machineError.classList.contains("text-destructive"));
+  assert.ok(machineError.querySelector(".bg-destructive"));
+  assert.equal(view.getAllByText("Tablet · Вход не проверен").length, 1);
 
   fireEvent.click(within(first).getByRole("button", { name: /Обновить/ }));
   await waitFor(() => assert.equal(first.getAttribute("aria-busy"), "true"));

@@ -5,7 +5,6 @@
     "machineActive": "Active",
     "machineOffline": "Offline",
     "machineUnverified": "Sign-in unverified",
-    "machineInactive": "Inactive",
     "machineEmailUnavailable": "Email is unavailable",
     "machineSignedOut": "Signed out",
     "noActiveAccounts": "No active accounts",

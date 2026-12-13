@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { ProviderHostClient, ProviderId } from "./provider-contract";
-import type { AccountCard, Machine, MachineIssue, Provider, RefreshPolicy } from "../ui/limits-client";
+import { isMachineIssueError, type AccountCard, type Machine, type MachineIssue, type Provider, type RefreshPolicy } from "../ui/limits-client";
 
 function accountId(email: string) {
   return createHash("sha256").update(email.trim().toLowerCase()).digest("hex");
@@ -26,7 +26,7 @@ type Connection = {
 type State = {
   snapshots: Record<string, Snapshot>;
   connections: Record<string, Connection>;
-  issues?: Record<string, MachineIssue["status"]>;
+  issues?: Record<string, MachineIssue["status"] | "cli-missing">;
   discoveredAt?: number;
 };
 
@@ -61,7 +61,8 @@ function accountCards(state: State, machines: Host[], offlineHosts: ReadonlySet<
       updatedAt: snapshot?.updatedAt,
     };
     const verified = connection.verified && !connection.reconnect && !offlineHosts.has(host.id);
-    const status: Machine["status"] = host.status !== "connected" ? "offline" : verified ? "active" : "unverified";
+    const status: Machine["status"] = host.status !== "connected" ? "offline" : verified ? "active"
+      : isMachineIssueError(state.issues?.[host.id]) ? "error" : "unverified";
     account.machines.push({ id: host.id, name: host.name, status, confirmedAt: connection.confirmedAt });
     groups.set(id, account);
   }
@@ -106,7 +107,8 @@ export function providerAccounts(
     const state = await bb.storage.kv.get<State>(storageKey) ?? legacyState(provider, options.serverHostId);
     const machines = (await (options.listHosts ? options.listHosts() : bb.sdk.hosts.list())).filter((host) => host.type === "persistent");
     for (const host of machines) {
-      if (host.status !== "connected" && state.connections[host.id]) offlineHosts.add(host.id);
+      if (state.issues?.[host.id] === "cli-missing") delete state.connections[host.id];
+      else if (host.status !== "connected" && state.connections[host.id]) offlineHosts.add(host.id);
     }
     return { state, machines };
   }
@@ -118,8 +120,10 @@ export function providerAccounts(
     }
     const displayed = new Set(accounts.flatMap(({ machines }) => machines.map(({ id }) => id)));
     const machineIssues: MachineIssue[] = machines.flatMap(({ id, name, status }) => {
+      const recordedIssue = state.issues?.[id];
+      if (recordedIssue === "cli-missing") return [];
       if (status !== "connected") return displayed.has(id) || state.connections[id] ? [] : [{ id, name, status: "offline" }];
-      const issue = state.issues?.[id] ?? (!displayed.has(id) && (offlineHosts.has(id) || state.connections[id]?.reconnect)
+      const issue = recordedIssue ?? (!displayed.has(id) && (offlineHosts.has(id) || state.connections[id]?.reconnect)
         ? "profile-unavailable" : undefined);
       return issue ? [{ id, name, status: issue }] : [];
     });
@@ -159,16 +163,19 @@ export function providerAccounts(
         }
       }
       const issues: NonNullable<State["issues"]> = {};
+      for (const host of machines) {
+        if (host.status !== "connected" && state.issues?.[host.id] === "cli-missing") issues[host.id] = "cli-missing";
+      }
       const checked = new Set<string>();
       await Promise.all(machines.filter(({ status }) => status === "connected").map(async ({ id: hostId }) => {
         const profile = await client.call("profile", { provider: id }, { hostId, signal, timeoutMs: 28000 }).catch(() => undefined);
         if (profile?.status === "signed-in") {
           checked.add(hostId);
           state.connections[hostId] = { email: profile.email, verified: true, confirmedAt: new Date().toISOString() };
-        } else if (profile?.status === "signed-out") {
+        } else if (profile?.status === "signed-out" || profile?.status === "cli-missing") {
           checked.add(hostId);
           delete state.connections[hostId];
-          issues[hostId] = "signed-out";
+          issues[hostId] = profile.status;
         } else {
           if (state.connections[hostId]) state.connections[hostId].verified = false;
           issues[hostId] = profile?.status ?? "profile-unavailable";

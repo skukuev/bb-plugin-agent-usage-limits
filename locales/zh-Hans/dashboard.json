@@ -5,7 +5,6 @@
     "machineActive": "活跃",
     "machineOffline": "离线",
     "machineUnverified": "登录未验证",
-    "machineInactive": "未启用",
     "machineEmailUnavailable": "无法获取电子邮件",
     "machineSignedOut": "未登录",
     "noActiveAccounts": "没有活跃账号",
