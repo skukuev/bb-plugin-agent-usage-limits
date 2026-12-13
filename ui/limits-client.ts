@@ -16,7 +16,7 @@ export type RefreshPolicy = {
 export type Machine = {
   id: string;
   name: string;
-  status: "active" | "offline" | "unverified" | "error";
+  status: "active" | "unverified" | "error" | MachineIssue["status"];
   confirmedAt?: string;
 };
 
@@ -32,8 +32,8 @@ export type MachineIssue = {
   status: "profile-unavailable" | "email-unavailable" | "signed-out" | "offline";
 };
 
-export function isMachineIssueError(status?: MachineIssue["status"] | "cli-missing") {
-  return status === "profile-unavailable" || status === "email-unavailable";
+export function isMachineIssueError(status?: Machine["status"] | "cli-missing") {
+  return status === "error" || status === "profile-unavailable" || status === "email-unavailable";
 }
 
 export type Provider = {

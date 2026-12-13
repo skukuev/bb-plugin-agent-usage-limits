@@ -8,7 +8,7 @@
     "machineEmailUnavailable": "Почта недоступна",
     "machineSignedOut": "Вход не выполнен",
     "noActiveAccounts": "Нет активных учётных записей",
-    "machineIssues": "Статус машин {provider}",
+    "machineIssues": "Ошибки машин {provider}",
     "lastConfirmed": "Последнее подтверждение",
     "heading": "Лимиты провайдеров",
     "loading": "Загрузка провайдеров",

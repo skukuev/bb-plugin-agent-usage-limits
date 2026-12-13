@@ -8,7 +8,7 @@
     "machineEmailUnavailable": "Correo no disponible",
     "machineSignedOut": "Sesión cerrada",
     "noActiveAccounts": "No hay cuentas activas",
-    "machineIssues": "Estado de máquinas de {provider}",
+    "machineIssues": "Errores en las máquinas de {provider}",
     "lastConfirmed": "Última confirmación",
     "heading": "Límites de uso por proveedor",
     "loading": "Cargando proveedores",

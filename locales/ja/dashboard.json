@@ -8,7 +8,7 @@
     "machineEmailUnavailable": "メールアドレスを取得できません",
     "machineSignedOut": "ログアウト済み",
     "noActiveAccounts": "アクティブなアカウントがありません",
-    "machineIssues": "{provider} マシンの状態",
+    "machineIssues": "{provider} マシンのエラー",
     "lastConfirmed": "最終確認",
     "heading": "プロバイダーの使用量上限",
     "loading": "プロバイダーを読み込み中",

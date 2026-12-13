@@ -8,7 +8,7 @@
     "machineEmailUnavailable": "Email is unavailable",
     "machineSignedOut": "Signed out",
     "noActiveAccounts": "No active accounts",
-    "machineIssues": "{provider} machine status",
+    "machineIssues": "Machine errors for {provider}",
     "lastConfirmed": "Last confirmed",
     "heading": "Provider usage limits",
     "loading": "Loading providers",

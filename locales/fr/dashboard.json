@@ -8,7 +8,7 @@
     "machineEmailUnavailable": "Adresse e-mail indisponible",
     "machineSignedOut": "Déconnectée",
     "noActiveAccounts": "Aucun compte actif",
-    "machineIssues": "État des machines {provider}",
+    "machineIssues": "Erreurs des machines {provider}",
     "lastConfirmed": "Dernière confirmation",
     "heading": "Limites d’utilisation par fournisseur",
     "loading": "Chargement des fournisseurs",

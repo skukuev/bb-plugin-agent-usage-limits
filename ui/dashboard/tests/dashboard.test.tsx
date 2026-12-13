@@ -346,7 +346,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
     assert.equal(title.closest("main")?.lang, language);
     const codex = view.getByRole("button", { name: refresh }).closest("article")!;
     assert.ok(within(codex).getByRole("region", { name: /Codex/ }));
-    const machines = view.getByText(machinesLabel);
+    const machines = view.getAllByText(machinesLabel).find((row) => row.closest("article") !== codex)!;
     assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
     view.unmount();
@@ -355,7 +355,11 @@ test("dashboard languages localize the machine row and its separator", async (t)
 
 test("карточки Antigravity показывают машины и обновляют выбранную учётную запись", async (t) => {
   const agy = provider("agy", "Antigravity", {
-    machineIssues: [{ id: "tablet", name: "Tablet", status: "profile-unavailable" }],
+    machineIssues: [
+      { id: "tablet", name: "Tablet", status: "profile-unavailable" },
+      { id: "desktop", name: "Desktop", status: "email-unavailable" },
+      { id: "phone", name: "Phone", status: "signed-out" },
+    ],
     accounts: [
       {
         accountId: "account-a",
@@ -369,7 +373,7 @@ test("карточки Antigravity показывают машины и обно
       {
         accountId: "account-b",
         account: { email: "second@example.test" },
-        machines: [{ id: "desktop", name: "Desktop", status: "active" }],
+        machines: [{ id: "desktop", name: "Desktop", status: "error" }],
       },
     ],
   });
@@ -389,12 +393,16 @@ test("карточки Antigravity показывают машины и обно
   assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, "Обновлено");
   assert.match(machines.nextElementSibling?.textContent ?? "", /^Server, Laptop · Последнее подтверждение /);
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
-  assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
+  assert.ok(within(first).getByRole("img", { name: "Не в сети" }).classList.contains("bg-muted-foreground"));
+  assert.ok(within(first).getByRole("img", { name: "Вход не выполнен" }).classList.contains("bg-muted-foreground"));
+  assert.ok(within(first).getByRole("img", { name: "Вход не проверен" }).classList.contains("bg-destructive"));
+  assert.ok(within(second).getByRole("img", { name: "Почта недоступна" }).classList.contains("bg-destructive"));
   assert.ok(within(second).getByText("Desktop"));
   const machineError = within(first).getByRole("alert");
   assert.equal(machineError.textContent, "Tablet · Вход не проверен");
   assert.ok(machineError.classList.contains("text-destructive"));
-  assert.ok(machineError.querySelector(".bg-destructive"));
+  assert.ok(machineError.compareDocumentPosition(machines) & view.container.ownerDocument.defaultView!.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(within(second).getByRole("alert").textContent, "Desktop · Почта недоступна");
   assert.equal(view.getAllByText("Tablet · Вход не проверен").length, 1);
 
   fireEvent.click(within(first).getByRole("button", { name: /Обновить/ }));

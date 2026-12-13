@@ -142,20 +142,26 @@ export function Dashboard({ directory, openSettings }: {
             <button type="button" className={buttonClass} onClick={openSettings}>{t("openSettings")}</button>
           </div>
         )}
-        {enabled?.map(({ provider, icon }) => (
-          <div key={provider.id} className="space-y-3">
-            {provider.accounts?.length ? provider.accounts.map((account, index) => (
-              <ProviderCard key={account.accountId} language={language} icon={icon}
-                provider={{ ...provider, ...account, machineIssues: index === 0 ? provider.machineIssues : undefined }}
-                machines={account.machines}
-                pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
-                refresh={() => refreshProvider.current(provider.id, account.accountId)} />
-            )) : (
-              <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
-                refresh={() => refreshProvider.current(provider.id)} />
-            )}
-          </div>
-        ))}
+        {enabled?.map(({ provider, icon }) => {
+          const machineAccounts = new Map(provider.accounts?.flatMap(({ accountId, machines }) =>
+            machines.map(({ id }) => [id, accountId] as const)));
+          const firstAccount = provider.accounts?.[0]?.accountId;
+          return (
+            <div key={provider.id} className="space-y-3">
+              {provider.accounts?.length ? provider.accounts.map((account) => (
+                <ProviderCard key={account.accountId} language={language} icon={icon}
+                  provider={{ ...provider, ...account, machineIssues: provider.machineIssues?.filter(({ id }) =>
+                    (machineAccounts.get(id) ?? firstAccount) === account.accountId) }}
+                  machines={account.machines}
+                  pending={pending.has(provider.id) || pending.has(refreshKey(provider.id, account.accountId))}
+                  refresh={() => refreshProvider.current(provider.id, account.accountId)} />
+              )) : (
+                <ProviderCard provider={provider} language={language} icon={icon} pending={pending.has(provider.id)}
+                  refresh={() => refreshProvider.current(provider.id)} />
+              )}
+            </div>
+          );
+        })}
       </main>
     </div>
   );
