@@ -10,11 +10,7 @@
 | --- | --- | --- | --- |
 | Почта | `userinfo → data.userInfo.email` | `account.email` | Почта |
 | Тариф | `userinfo → data.userInfo.userLevelName` | `account.plan` | Тариф из CLI |
-| Имя и логин | `userInfo.nickname`, `userInfo.username` | `account.name`, `account.login` | В общей карточке строки отсутствуют |
-| Статус и регион | `userInfo.status`, `userInfo.region` | `account.status`, `account.region`. Значения «Активна» и «Международный» локализованы | В общей карточке строки отсутствуют |
-| Телефон | `userInfo.phone.countryCode`, `userInfo.phone.number` | `account.phone`, объединённый код и номер | В общей карточке строки отсутствуют |
-| ID и описание | `userInfo.userId`, `userInfo.bio` | `account.userId`, `account.bio` | В общей карточке строки отсутствуют |
-| Даты профиля | `userInfo.createdTime`, `userInfo.lastLoginTime` | `account.createdAt`, `account.lastLoginAt` | В общей карточке строки отсутствуют |
+| Регион | `userinfo → data.userInfo.region` | `account.region`. Значение `REGION_OVERSEA` передаётся как «Международный» | Регион определяет адрес ссылки в заголовке |
 | Размер окна | `usage → data.quota.usages.limit5h`, `limit7d`, `monthTotal` | Одна группа с подписями окон на 5 часов, 7 дней и месяц | Подпись каждого доступного окна |
 | Остаток | `usedRatio` каждого окна | `usedPercent = usedRatio × 100` | Процент остатка |
 | Дата сброса | `resetAt` каждого окна | `resetsAt` | Дата и время сброса. При отсутствии значения показывается «Время сброса неизвестно» |
