@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "Машины",
+    "machineSeparator": ", ",
     "machineActive": "Активна",
     "machineOffline": "Не в сети",
     "machineUnverified": "Вход не проверен",

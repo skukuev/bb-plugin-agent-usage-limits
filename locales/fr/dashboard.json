@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "Machines",
+    "machineSeparator": ", ",
     "machineActive": "Active",
     "machineOffline": "Hors ligne",
     "machineUnverified": "Connexion non vérifiée",

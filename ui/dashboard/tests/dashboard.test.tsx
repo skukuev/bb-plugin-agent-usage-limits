@@ -311,26 +311,41 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   assert.equal((await view.findByRole("button", { name: "Dashboard language" })).textContent, "English");
 });
 
-test("new locales render their headings and provider-specific refresh labels", async (t) => {
+test("dashboard languages localize the machine row and its separator", async (t) => {
   const cases = [
-    ["zh-Hans", "服务商用量限额", "刷新 Codex 的限额"],
-    ["ja", "プロバイダーの使用量上限", "Codex の使用枠を更新"],
-    ["es", "Límites de uso por proveedor", "Actualizar los límites de Codex"],
-    ["fr", "Limites d’utilisation par fournisseur", "Actualiser les limites de Codex"],
-    ["de", "Nutzungslimits nach Anbieter", "Limits für Codex aktualisieren"],
+    ["en", "Provider usage limits", "Refresh limits for Codex", "Updated", "Machines", ", "],
+    ["zh-Hans", "服务商用量限额", "刷新 Codex 的限额", "更新时间", "机器", "、"],
+    ["ja", "プロバイダーの使用量上限", "Codex の使用枠を更新", "最終更新", "マシン", "、"],
+    ["es", "Límites de uso por proveedor", "Actualizar los límites de Codex", "Última actualización", "Máquinas", ", "],
+    ["fr", "Limites d’utilisation par fournisseur", "Actualiser les limites de Codex", "Dernière actualisation", "Machines", ", "],
+    ["de", "Nutzungslimits nach Anbieter", "Limits für Codex aktualisieren", "Zuletzt aktualisiert", "Geräte", ", "],
   ];
+  const agy = provider("agy", "Antigravity", {
+    accounts: [{
+      accountId: "account-a",
+      account: { email: "first@example.test" },
+      updatedAt: "2026-12-12T10:00:00Z",
+      machines: [
+        { id: "server", name: "Server", status: "active" },
+        { id: "laptop", name: "Laptop", status: "active" },
+      ],
+    }],
+  });
   setup(t, {
     "GET providers": cases.map(([dashboardLanguage]) => () => Response.json({
       dashboardLanguage,
-      providers: [provider("codex", "Codex")],
+      providers: [provider("codex", "Codex"), agy],
     })),
   });
 
-  for (const [language, heading, refresh] of cases) {
+  for (const [language, heading, refresh, updated, machinesLabel, separator] of cases) {
     const view = dashboard();
     const title = await view.findByRole("heading", { name: heading });
     assert.equal(title.closest("main")?.lang, language);
     assert.ok(view.getByRole("button", { name: refresh }));
+    const machines = view.getByText(machinesLabel);
+    assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
+    assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
     view.unmount();
   }
 });
@@ -366,6 +381,9 @@ test("карточки Antigravity показывают машины и обно
   const second = view.getByText("second@example.test").closest("article")!;
   assert.ok(within(first).getByText("Server"));
   assert.ok(within(first).getByText("Laptop"));
+  const machines = within(first).getByText("Машины");
+  assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, "Обновлено");
+  assert.match(machines.nextElementSibling?.textContent ?? "", /^Server, Laptop · Последнее подтверждение /);
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
   assert.ok(within(second).getByText("Desktop"));

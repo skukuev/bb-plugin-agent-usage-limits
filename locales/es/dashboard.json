@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "Máquinas",
+    "machineSeparator": ", ",
     "machineActive": "Activa",
     "machineOffline": "Sin conexión",
     "machineUnverified": "Inicio de sesión sin verificar",

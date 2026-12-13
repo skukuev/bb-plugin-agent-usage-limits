@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "マシン",
+    "machineSeparator": "、",
     "machineActive": "アクティブ",
     "machineOffline": "オフライン",
     "machineUnverified": "ログイン未確認",

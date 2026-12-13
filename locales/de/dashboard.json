@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "Geräte",
+    "machineSeparator": ", ",
     "machineActive": "Aktiv",
     "machineOffline": "Offline",
     "machineUnverified": "Anmeldung nicht bestätigt",

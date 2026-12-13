@@ -1,6 +1,7 @@
 {
   "messages": {
     "machines": "机器",
+    "machineSeparator": "、",
     "machineActive": "活跃",
     "machineOffline": "离线",
     "machineUnverified": "登录未验证",
