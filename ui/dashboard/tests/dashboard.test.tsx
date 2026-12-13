@@ -336,6 +336,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
       dashboardLanguage,
       providers: [provider("codex", "Codex", { machineIssues: [
         { id: "desktop", name: "Desktop", status: "cli-missing" },
+        { id: "laptop", name: "Laptop", status: "profile-unavailable" },
       ] }), agy],
     })),
   });
@@ -345,8 +346,10 @@ test("dashboard languages localize the machine row and its separator", async (t)
     const title = await view.findByRole("heading", { name: heading });
     assert.equal(title.closest("main")?.lang, language);
     const codex = view.getByRole("button", { name: refresh }).closest("article")!;
-    assert.ok(within(codex).getByRole("region", { name: /Codex/ }));
-    const machines = view.getByText(machinesLabel);
+    const diagnostics = within(codex).getByRole("region", { name: /Codex/ });
+    assert.equal(diagnostics.textContent?.includes("Desktop"), false);
+    assert.equal(within(codex).getByText(machinesLabel).nextElementSibling?.textContent, "Desktop");
+    const machines = view.getAllByText(machinesLabel).find((row) => row.closest("article") !== codex)!;
     assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
     view.unmount();
@@ -391,8 +394,9 @@ test("карточки Antigravity показывают машины и обно
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }));
   assert.ok(within(second).getByText("Desktop"));
-  assert.ok(within(first).getByText("Tablet · CLI не установлен"));
-  assert.equal(view.getAllByText("Tablet · CLI не установлен").length, 1);
+  assert.ok(within(first).getByRole("img", { name: "Неактивна" }));
+  assert.equal(view.getAllByText("Tablet").length, 1);
+  assert.equal(view.queryByText(/CLI не установлен/), null);
 
   fireEvent.click(within(first).getByRole("button", { name: /Обновить/ }));
   await waitFor(() => assert.equal(first.getAttribute("aria-busy"), "true"));

@@ -5,7 +5,7 @@
     "machineActive": "Active",
     "machineOffline": "Hors ligne",
     "machineUnverified": "Connexion non vérifiée",
-    "machineCliMissing": "CLI non installée",
+    "machineInactive": "Inactive",
     "machineEmailUnavailable": "Adresse e-mail indisponible",
     "machineSignedOut": "Déconnectée",
     "noActiveAccounts": "Aucun compte actif",

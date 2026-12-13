@@ -5,7 +5,7 @@
     "machineActive": "Активна",
     "machineOffline": "Не в сети",
     "machineUnverified": "Вход не проверен",
-    "machineCliMissing": "CLI не установлен",
+    "machineInactive": "Неактивна",
     "machineEmailUnavailable": "Почта недоступна",
     "machineSignedOut": "Вход не выполнен",
     "noActiveAccounts": "Нет активных учётных записей",

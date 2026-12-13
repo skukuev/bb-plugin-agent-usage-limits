@@ -5,7 +5,7 @@
     "machineActive": "アクティブ",
     "machineOffline": "オフライン",
     "machineUnverified": "ログイン未確認",
-    "machineCliMissing": "CLI がインストールされていません",
+    "machineInactive": "非アクティブ",
     "machineEmailUnavailable": "メールアドレスを取得できません",
     "machineSignedOut": "ログアウト済み",
     "noActiveAccounts": "アクティブなアカウントがありません",

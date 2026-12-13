@@ -154,7 +154,8 @@ const machineStatuses = {
   active: "machineActive",
   offline: "machineOffline",
   unverified: "machineUnverified",
-  "cli-missing": "machineCliMissing",
+  inactive: "machineInactive",
+  "cli-missing": "machineInactive",
   "email-unavailable": "machineEmailUnavailable",
   "profile-unavailable": "machineUnverified",
   "signed-out": "machineSignedOut",
@@ -186,6 +187,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
   const url = usageUrl(provider);
   const t = dashboardText(language);
   const formats = dashboardFormats[language];
+  const showAccount = provider.updatedAt || (machines && provider.account?.email);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -204,7 +206,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
           </span>
         ) : (
           <button type="button" className={buttonClass}
-            aria-label={t("refreshProvider").replace("{provider}", () => machines ? `${provider.name} · ${provider.account?.email}` : provider.name)} onClick={refresh}>
+            aria-label={t("refreshProvider").replace("{provider}", () => provider.accountId ? `${provider.name} · ${provider.account?.email}` : provider.name)} onClick={refresh}>
             {t("refresh")}
           </button>
         )}
@@ -212,36 +214,42 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
       {provider.error && <p role="alert" className="break-words text-sm text-destructive">{localizeProviderText(provider.error, language)}</p>}
       {provider.accountError && <p role="alert" className="text-sm text-destructive">{localizeProviderText(provider.accountError, language)}</p>}
       {provider.accounts?.length === 0 && !pending && <p className="text-sm text-muted-foreground">{t("noActiveAccounts")}</p>}
-      {(provider.updatedAt || (machines && provider.account?.email)) && (
+      {(showAccount || machines?.length) ? (
+        <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
+          {showAccount && (
+            <>
+              <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
+              <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
+            </>
+          )}
+          {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}
+          {machines && (
+            <>
+              <dt className="text-muted-foreground">{t("machines")}</dt>
+              <dd>
+                {machines.map(({ id, name, status, confirmedAt }, index) => {
+                  const label = t(machineStatuses[status]);
+                  const color = status === "active" ? "bg-green-600 dark:bg-green-400"
+                    : status === "offline" ? "bg-red-600 dark:bg-red-400" : "bg-muted-foreground";
+                  return (
+                    <Fragment key={id}>
+                      {index > 0 && t("machineSeparator")}
+                      <span role="img" aria-label={label} title={label} className={`me-1.5 inline-block size-2 rounded-full align-middle ${color}`} />
+                      <span>{name}</span>
+                      {status === "offline" && confirmedAt && (
+                        <span className="text-muted-foreground"> · {t("lastConfirmed")} {date(confirmedAt, t, formats)}</span>
+                      )}
+                      {status === "unverified" && <span className="text-muted-foreground"> · {label}</span>}
+                    </Fragment>
+                  );
+                })}
+              </dd>
+            </>
+          )}
+        </dl>
+      ) : null}
+      {showAccount && (
         <>
-          <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
-            <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
-            <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
-            {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}
-            {machines && (
-              <>
-                <dt className="text-muted-foreground">{t("machines")}</dt>
-                <dd>
-                  {machines.map(({ id, name, status, confirmedAt }, index) => {
-                    const label = t(machineStatuses[status]);
-                    const color = status === "active" ? "bg-green-600 dark:bg-green-400"
-                      : status === "offline" ? "bg-red-600 dark:bg-red-400" : "bg-muted-foreground";
-                    return (
-                      <Fragment key={id}>
-                        {index > 0 && t("machineSeparator")}
-                        <span role="img" aria-label={label} title={label} className={`me-1.5 inline-block size-2 rounded-full align-middle ${color}`} />
-                        <span>{name}</span>
-                        {status === "offline" && confirmedAt && (
-                          <span className="text-muted-foreground"> · {t("lastConfirmed")} {date(confirmedAt, t, formats)}</span>
-                        )}
-                        {status === "unverified" && <span className="text-muted-foreground"> · {label}</span>}
-                      </Fragment>
-                    );
-                  })}
-                </dd>
-              </>
-            )}
-          </dl>
           {provider.limits?.length === 0 && <p className="text-sm text-muted-foreground">{t("noWindows")}</p>}
           {provider.limits?.map((group, index) => (
             <section key={index} className="space-y-1">

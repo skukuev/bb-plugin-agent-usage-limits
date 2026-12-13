@@ -16,7 +16,7 @@ export type RefreshPolicy = {
 export type Machine = {
   id: string;
   name: string;
-  status: "active" | "offline" | "unverified";
+  status: "active" | "inactive" | "offline" | "unverified";
   confirmedAt?: string;
 };
 
