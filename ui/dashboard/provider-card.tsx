@@ -249,16 +249,16 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
               <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
               {activeUntil && (
                 <>
-                  <dt className="mb-1.5 text-muted-foreground">{t("subscriptionExpiry")}</dt>
-                  <dd className="mb-1.5">{calendarDate(activeUntil, t, formats)}</dd>
+                  <dt className="text-muted-foreground">{t("subscriptionExpiry")}</dt>
+                  <dd>{calendarDate(activeUntil, t, formats)}</dd>
                 </>
               )}
             </>
           )}
           {machineRows.size > 0 && (
             <>
-              <dt className="text-muted-foreground">{t("machines")}</dt>
-              <dd>
+              <dt className="mt-1.5 text-muted-foreground">{t("machines")}</dt>
+              <dd className="mt-1.5">
                 {[...machineRows.values()].map(({ id, name, status }, index) => {
                   const label = t(machineStatuses[status]);
                   const color = status === "active" ? "bg-green-600 dark:bg-green-400"

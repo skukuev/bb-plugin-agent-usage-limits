@@ -132,12 +132,18 @@ test("карточка показывает срок подписки после
     assert.equal(expiry.tagName, "DT");
     assert.equal(expiry.previousElementSibling?.previousElementSibling?.textContent, planLabel);
     assert.equal(expiry.nextElementSibling?.textContent, subscriptionDate);
-    assert.ok(expiry.nextElementSibling?.classList.contains("mb-1.5"));
+    const machines = expiry.nextElementSibling?.nextElementSibling;
+    assert.ok(machines && machines.classList.contains("mt-1.5"));
+    assert.ok(machines.nextElementSibling?.classList.contains("mt-1.5"));
     assert.equal(within(withDateCard).getByRole("heading", { name: "Codex" }).textContent, "Codex");
     assert.equal(within(withDateCard).getByText(updatedLabel).nextElementSibling?.textContent,
       formatter.format(new Date("2026-12-16T10:00:00Z")));
 
     assert.equal(within(withoutDateCard).queryByText(expiryLabel), null);
+    const machinesWithoutExpiry = within(withoutDateCard).getByText(updatedLabel)
+      .previousElementSibling?.previousElementSibling;
+    assert.ok(machinesWithoutExpiry && machinesWithoutExpiry.classList.contains("mt-1.5"));
+    assert.equal(machinesWithoutExpiry.previousElementSibling?.previousElementSibling?.textContent, planLabel);
     view.unmount();
   }
 });
