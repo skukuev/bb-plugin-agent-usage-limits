@@ -38,6 +38,8 @@ export type SubscriptionAccountRow = {
 export type SubscriptionsConfig = {
   remindDaysBefore: number;
   reminderTime: string;
+  usesDefaultRemindDaysBefore?: boolean;
+  usesDefaultReminderTime?: boolean;
   serverTimeZone: string;
   accounts: SubscriptionAccountRow[];
 };

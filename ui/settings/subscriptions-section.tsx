@@ -4,14 +4,19 @@ import type { orderedProviders } from "../provider-directory";
 import { fieldControlClass, fieldLabelClass, fieldRowClass } from "./field-style";
 import { SubscriptionRow } from "./subscription-row";
 
+const reminderFieldClass = `${fieldControlClass} w-24`;
+
 type OrderedProvider = ReturnType<typeof orderedProviders>[number];
 
 export function SubscriptionsSection({ initial, providers }: {
   initial: SubscriptionsConfig;
   providers: readonly OrderedProvider[];
 }) {
-  const [remindDays, setRemindDays] = useState(String(initial.remindDaysBefore));
-  const [reminderTime, setReminderTime] = useState(initial.reminderTime);
+  const [savedDays, setSavedDays] = useState(initial.usesDefaultRemindDaysBefore ? "" : String(initial.remindDaysBefore));
+  const [remindDays, setRemindDays] = useState(savedDays);
+  const [reminderTime, setReminderTime] = useState(initial.usesDefaultReminderTime ? "" : initial.reminderTime);
+  const [mutedDaysDefault, setMutedDaysDefault] = useState(true);
+  const [mutedTimeDefault, setMutedTimeDefault] = useState(true);
   const [accounts, setAccounts] = useState<SubscriptionAccountRow[]>(initial.accounts);
   const [draftCycles, setDraftCycles] = useState<Record<string, BillingCycle>>({});
   const [openKey, setOpenKey] = useState<string>();
@@ -36,37 +41,39 @@ export function SubscriptionsSection({ initial, providers }: {
 
   async function saveReminderDays(raw: string) {
     const trimmed = raw.trim();
-    const value = trimmed === "" ? 3 : Number(trimmed);
-    if (!Number.isInteger(value) || value < 0 || value > 365) {
+    const value = trimmed === "" ? null : Number(trimmed);
+    if (value !== null && (!Number.isInteger(value) || value < 0 || value > 365)) {
       setError("Enter a whole number from 0 to 365.");
       return;
     }
     setError("");
-    setRemindDays(String(value));
+    const next = value === null ? "" : String(value);
+    setRemindDays(next);
+    if (next === savedDays) return;
     try {
-      const updated = await request<{ remindDaysBefore: number }>("subscription-reminders", {
+      await request("subscription-reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ remindDaysBefore: value }),
       });
-      setRemindDays(String(updated.remindDaysBefore));
+      setSavedDays(next);
     } catch (err) {
       setError(message(err));
     }
   }
 
   async function saveReminderTime(next: string) {
+    if (next && !/^\d{2}:\d{2}$/.test(next)) return;
     setReminderTime(next);
-    if (!/^\d{2}:\d{2}$/.test(next)) return;
     setError("");
     try {
-      const updated = await request<{ reminderTime: string }>("subscription-reminders", {
+      await request("subscription-reminders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reminderTime: next }),
+        body: JSON.stringify({ reminderTime: next || null }),
       });
-      setReminderTime(updated.reminderTime);
     } catch (err) {
+      setReminderTime((current) => current === next ? reminderTime : current);
       setError(message(err));
     }
   }
@@ -107,11 +114,18 @@ export function SubscriptionsSection({ initial, providers }: {
         </div>
         <input id="subscription-remind-days" type="number" min={0} max={365} step={1}
           aria-describedby="subscription-remind-days-hint"
-          className={`${fieldControlClass} w-24 text-right`}
+          className={`${reminderFieldClass} text-right ${mutedDaysDefault
+            ? "placeholder:text-muted-foreground placeholder:opacity-70"
+            : "placeholder:text-foreground placeholder:opacity-100"}`}
+          placeholder="3"
           value={remindDays}
           onChange={(event) => setRemindDays(event.currentTarget.value)}
-          onBlur={(event) => void saveReminderDays(event.currentTarget.value)}
-          onKeyDown={(event) => { if (event.key === "Enter") void saveReminderDays(event.currentTarget.value); }} />
+          onFocus={() => setMutedDaysDefault(true)}
+          onBlur={(event) => {
+            setMutedDaysDefault(false);
+            if (!event.currentTarget.validity.badInput) void saveReminderDays(event.currentTarget.value);
+          }}
+          onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
       </div>
       <div className={fieldRowClass}>
         <div className="min-w-0 whitespace-normal">
@@ -120,11 +134,30 @@ export function SubscriptionsSection({ initial, providers }: {
             Server time ({initial.serverTimeZone})
           </p>
         </div>
-        <input id="subscription-reminder-time" type="time"
-          aria-describedby="subscription-reminder-time-hint"
-          className={`${fieldControlClass} w-28`}
-          value={reminderTime}
-          onChange={(event) => void saveReminderTime(event.currentTarget.value)} />
+        <div className={`${reminderFieldClass} relative flex items-center justify-end gap-2 focus-within:ring-1 focus-within:ring-ring`}>
+          <span aria-hidden="true" className={!reminderTime && mutedTimeDefault ? "text-muted-foreground opacity-70" : undefined}>
+            {reminderTime || "20:00"}
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+            strokeWidth="1.5" strokeLinecap="round" className="size-4 shrink-0">
+            <circle cx="8" cy="8" r="6" />
+            <path d="M8 4.5V8l2.5 1.5" />
+          </svg>
+          <input id="subscription-reminder-time" type="time"
+            aria-describedby="subscription-reminder-time-hint"
+            className="absolute inset-0 size-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full"
+            value={reminderTime}
+            onFocus={() => setMutedTimeDefault(true)}
+            onBlur={() => setMutedTimeDefault(false)}
+            onClick={(event) => {
+              const input = event.currentTarget;
+              if (typeof input.showPicker === "function") {
+                input.showPicker();
+                event.preventDefault();
+              }
+            }}
+            onChange={(event) => void saveReminderTime(event.currentTarget.value)} />
+        </div>
       </div>
       {sortedAccounts.length === 0 ? (
         <p className="text-muted-foreground">No discovered accounts yet.</p>

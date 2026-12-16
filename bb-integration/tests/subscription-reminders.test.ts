@@ -138,7 +138,22 @@ test("сохраняет, возвращает в карточке и очища
     const initial = await api.providers();
     assert.equal(initial.subscriptions.remindDaysBefore, 3);
     assert.equal(initial.subscriptions.reminderTime, "20:00");
+    assert.equal(initial.subscriptions.usesDefaultRemindDaysBefore, true);
+    assert.equal(initial.subscriptions.usesDefaultReminderTime, true);
     assert.ok(initial.subscriptions.serverTimeZone.length > 0);
+
+    const custom = await api.saveReminderSettings({ remindDaysBefore: 3, reminderTime: "20:00" });
+    assert.equal(custom.status, 200);
+    const configured = (await api.providers()).subscriptions;
+    assert.equal(configured.usesDefaultRemindDaysBefore, false);
+    assert.equal(configured.usesDefaultReminderTime, false);
+
+    const reset = await api.saveReminderSettings({ remindDaysBefore: null, reminderTime: null });
+    assert.equal(reset.status, 200);
+    assert.deepEqual(await reset.json(), { remindDaysBefore: 3, reminderTime: "20:00" });
+    const restored = (await api.providers()).subscriptions;
+    assert.equal(restored.usesDefaultRemindDaysBefore, true);
+    assert.equal(restored.usesDefaultReminderTime, true);
     assert.deepEqual(initial.subscriptions.accounts, [
       { providerId: "codex", accountId: account.accountId, email: "user@example.test" },
     ]);

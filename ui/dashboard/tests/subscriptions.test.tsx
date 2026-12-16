@@ -133,7 +133,7 @@ test("карточка показывает строку «Активно до»
     assert.equal(dt.nextElementSibling?.nextElementSibling?.textContent, updatedLabel);
     const formatted = dt.nextElementSibling?.textContent ?? "";
     const expected = new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(2026, 11, 20));
-    assert.equal(formatted, expected);
+    assert.equal(formatted, `${expected} 00:00`);
 
     assert.equal(within(withoutDateCard).queryByText(activeUntilLabel), null);
     view.unmount();
@@ -151,6 +151,8 @@ test("блок Subscriptions в настройках отображает пар
   const subscriptions: SubscriptionsConfig = {
     remindDaysBefore: 3,
     reminderTime: "20:00",
+    usesDefaultRemindDaysBefore: true,
+    usesDefaultReminderTime: true,
     serverTimeZone: "Europe/Moscow",
     accounts: [
       {
@@ -201,8 +203,20 @@ test("блок Subscriptions в настройках отображает пар
 
   const daysInput = within(section).getByLabelText("Remind before (days)") as HTMLInputElement;
   const timeInput = within(section).getByLabelText("Reminder time") as HTMLInputElement;
-  assert.equal(daysInput.value, "3");
-  assert.equal(timeInput.value, "20:00");
+  assert.equal(daysInput.value, "");
+  assert.equal(daysInput.placeholder, "3");
+  fireEvent.focus(daysInput);
+  assert.ok(daysInput.classList.contains("placeholder:text-muted-foreground"));
+  fireEvent.blur(daysInput);
+  assert.ok(daysInput.classList.contains("placeholder:text-foreground"));
+  assert.equal(daysInput.value, "");
+  assert.equal(savedReminders.length, 0);
+  assert.equal(timeInput.value, "");
+  const defaultTime = within(section).getByText("20:00");
+  fireEvent.focus(timeInput);
+  assert.ok(defaultTime.classList.contains("text-muted-foreground"));
+  fireEvent.blur(timeInput);
+  assert.equal(defaultTime.classList.contains("text-muted-foreground"), false);
   assert.ok(within(section).getByText(/Europe\/Moscow/));
 
   // Изменение количества дней и времени запуска

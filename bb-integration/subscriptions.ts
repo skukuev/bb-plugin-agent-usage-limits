@@ -37,8 +37,9 @@ type StoredSubscription = {
 };
 
 type StoredState = {
-  remindDaysBefore: number;
-  reminderTime: string;
+  reminderSettingsVersion: 1;
+  remindDaysBefore: number | null;
+  reminderTime: string | null;
   nextRunAt?: number;
   entries: Record<string, StoredSubscription>;
 };
@@ -65,8 +66,8 @@ export const subscriptionUpdateSchema = z.union([
 ]);
 
 export const reminderSettingsSchema = z.strictObject({
-  remindDaysBefore: z.number().int().min(0).max(365).optional(),
-  reminderTime: reminderTimeSchema.optional(),
+  remindDaysBefore: z.number().int().min(0).max(365).nullish(),
+  reminderTime: reminderTimeSchema.nullish(),
 });
 
 export type SubscriptionOptions = {
@@ -102,13 +103,17 @@ export function subscriptionStore(
   async function load(): Promise<StoredState> {
     const raw = await bb.storage.kv.get<Partial<StoredState>>(STORAGE_KEY);
     const state: StoredState = {
-      remindDaysBefore: typeof raw?.remindDaysBefore === "number" ? raw.remindDaysBefore : DEFAULT_REMIND_DAYS_BEFORE,
-      reminderTime: typeof raw?.reminderTime === "string" ? raw.reminderTime : DEFAULT_REMINDER_TIME,
+      reminderSettingsVersion: 1,
+      // Older versions persisted defaults even when the user had not edited the fields.
+      remindDaysBefore: raw?.reminderSettingsVersion === 1 || raw?.remindDaysBefore !== DEFAULT_REMIND_DAYS_BEFORE
+        ? raw?.remindDaysBefore ?? null : null,
+      reminderTime: raw?.reminderSettingsVersion === 1 || raw?.reminderTime !== DEFAULT_REMINDER_TIME
+        ? raw?.reminderTime ?? null : null,
       nextRunAt: typeof raw?.nextRunAt === "number" && Number.isFinite(raw.nextRunAt) ? raw.nextRunAt : undefined,
       entries: raw?.entries && typeof raw.entries === "object" ? { ...raw.entries } : {},
     };
     const today = localCalendarDate(now());
-    let changed = false;
+    let changed = raw !== undefined && raw?.reminderSettingsVersion !== 1;
     for (const [key, entry] of Object.entries(state.entries)) {
       if (entry.activeUntil < today) {
         state.entries[key] = {
@@ -137,10 +142,12 @@ export function subscriptionStore(
     const current = now();
     const today = localCalendarDate(current);
     const missedScheduled = state.nextRunAt !== undefined && current.getTime() >= state.nextRunAt;
-    const missedToday = isPastReminderTimeToday(current, state.reminderTime);
+    const reminderTime = state.reminderTime ?? DEFAULT_REMINDER_TIME;
+    const remindDaysBefore = state.remindDaysBefore ?? DEFAULT_REMIND_DAYS_BEFORE;
+    const missedToday = isPastReminderTimeToday(current, reminderTime);
     let dirty = false;
     if (force || missedScheduled || missedToday) {
-      if (state.remindDaysBefore >= 1) {
+      if (remindDaysBefore >= 1) {
         const providerList = await loadProviders().catch(() => []);
         const enabled = new Map(providerList.filter((p) => p.enabled).map((p) => [p.id, p.name]));
         const due: Array<{ key: string; entry: StoredSubscription; name: string; daysLeft: number }> = [];
@@ -148,7 +155,7 @@ export function subscriptionStore(
           if (!enabled.has(entry.providerId)) continue;
           if (entry.lastNotifiedFor === entry.activeUntil) continue;
           const daysLeft = calendarDaysBetween(today, entry.activeUntil);
-          if (daysLeft >= 0 && daysLeft <= state.remindDaysBefore) {
+          if (daysLeft >= 0 && daysLeft <= remindDaysBefore) {
             due.push({ key, entry, name: enabled.get(entry.providerId) || DEFAULT_NAMES[entry.providerId], daysLeft });
           }
         }
@@ -169,7 +176,7 @@ export function subscriptionStore(
         }
       }
     }
-    const delay = msUntilNextReminder(current, state.reminderTime);
+    const delay = msUntilNextReminder(current, reminderTime);
     const nextRunAt = current.getTime() + delay;
     if (state.nextRunAt !== nextRunAt) {
       state.nextRunAt = nextRunAt;
@@ -222,8 +229,10 @@ export function subscriptionStore(
       }
     }
     return {
-      remindDaysBefore: state.remindDaysBefore,
-      reminderTime: state.reminderTime,
+      remindDaysBefore: state.remindDaysBefore ?? DEFAULT_REMIND_DAYS_BEFORE,
+      reminderTime: state.reminderTime ?? DEFAULT_REMINDER_TIME,
+      usesDefaultRemindDaysBefore: state.remindDaysBefore === null,
+      usesDefaultReminderTime: state.reminderTime === null,
       serverTimeZone: serverTimeZone(),
       accounts: [...rows.values()].sort((a, b) =>
         a.providerId.localeCompare(b.providerId) || a.email.localeCompare(b.email)),
@@ -269,7 +278,10 @@ export function subscriptionStore(
       if (input.reminderTime !== undefined) state.reminderTime = input.reminderTime;
       await bb.storage.kv.set(STORAGE_KEY, state);
       await runCheck(false);
-      return { remindDaysBefore: state.remindDaysBefore, reminderTime: state.reminderTime };
+      return {
+        remindDaysBefore: state.remindDaysBefore ?? DEFAULT_REMIND_DAYS_BEFORE,
+        reminderTime: state.reminderTime ?? DEFAULT_REMINDER_TIME,
+      };
     });
   }
 
