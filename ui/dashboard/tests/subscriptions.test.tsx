@@ -127,10 +127,11 @@ test("карточка показывает срок подписки в заг�
     const withoutDateCard = view.getByText("without-date@example.test").closest("article")!;
 
     const formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
-    const suffix = until.replace("{date}", formatter.format(new Date(2026, 11, 20)));
+    const subscriptionDate = new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(2026, 11, 20));
+    const suffix = until.replace("{date}", subscriptionDate);
     const heading = within(withDateCard).getByRole("heading", { name: `Codex ${suffix}` });
     assert.equal(within(heading).getByRole("link").textContent, "Codex");
-    assert.equal(within(heading).getByText(suffix).className, "text-sm font-normal");
+    assert.ok(within(heading).getByText(suffix).classList.contains("text-center"));
     assert.equal(within(withDateCard).getByText(updatedLabel).nextElementSibling?.textContent,
       formatter.format(new Date("2026-12-16T10:00:00Z")));
 

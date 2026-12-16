@@ -20,7 +20,7 @@ function calendarDate(value: string, t: DashboardText, formats: Formats) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return t("unknown");
   const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(parsed.getTime()) ? t("unknown") : formats.date.format(parsed);
+  return Number.isNaN(parsed.getTime()) ? t("unknown") : formats.calendarDate.format(parsed);
 }
 
 function timeUntilReset(time: number, t: DashboardText) {
@@ -217,8 +217,8 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
   const showAccount = provider.updatedAt || (machines && provider.account?.email);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-semibold"
+      <div className="flex items-center gap-2">
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 font-semibold"
           aria-label={subscriptionSuffix ? `${provider.name} ${subscriptionSuffix}` : undefined}>
           <ProviderIcon providerKind="agent" provider={icon} className="size-5 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">
@@ -227,16 +227,16 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
                 {provider.name}
               </a>
             ) : provider.name}
-            {subscriptionSuffix && <>{" "}<span className="text-sm font-normal">{subscriptionSuffix}</span></>}
           </span>
+          {subscriptionSuffix && <span className="min-w-0 flex-1 break-words text-center text-sm font-normal">{subscriptionSuffix}</span>}
         </h2>
         {pending ? (
-          <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+          <span role="status" className="inline-flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
             <span aria-hidden="true" className="size-3 animate-spin rounded-full border border-current border-r-transparent" />
             {t("refreshing")}
           </span>
         ) : (
-          <button type="button" className={buttonClass}
+          <button type="button" className={`${buttonClass} shrink-0`}
             aria-label={t("refreshProvider").replace("{provider}", () => provider.accountId ? `${provider.name} · ${provider.account?.email}` : provider.name)} onClick={refresh}>
             {t("refresh")}
           </button>
