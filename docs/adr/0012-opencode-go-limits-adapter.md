@@ -60,7 +60,7 @@ OpenCode часто используется в BB исключительно с
 
 ## Верификация
 
-- **Живая проверка в BB:** сам общий адаптер BB SDK верифицируется вживую через официальный провайдер `codex` (см. [ADR 0011](0011-claude-code-limits-adapter.md)), а тихое скрытие OpenCode в режиме BYOK (`status: "unauthenticated"`) проверяется вживую на реальном `acp-opencode` без подписки Go.
+- **Живая проверка на сервере BB:** сам общий адаптер BB SDK верифицируется вживую на сервере BB через официальный провайдер `codex` (см. [ADR 0011](0011-claude-code-limits-adapter.md)), а тихое скрытие OpenCode в режиме BYOK (`status: "unauthenticated"`) проверяется вживую на сервере BB через реальный `acp-opencode` без подписки Go. Автотесты и CI остаются автономными на моках.
 - **Контрактные автотесты на моках BB SDK для `acp-opencode`:** три окна (`5 ч`, `1 нед`, `1 мес`), тихое скрытие BYOK (`unauthenticated`), склейка машин по `accountKey` в `OpenCode Go #1`, раздельные анонимные карточки при `accountEmail === null && accountKey === null` (`OpenCode Go #1`, `OpenCode Go #2`), пропуск окон с `cost` и корректное сохранение подписок в **Subscriptions** по метке `#N`.
 
 ## Рассмотренные варианты
