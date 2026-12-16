@@ -367,7 +367,11 @@ test("поповер календаря открывается сверху, к�
   Object.defineProperty(window, "innerWidth", { value: 400, configurable: true });
 
   const { ProviderSettings } = await import("../../settings/provider-settings");
-  const view = render(<ProviderSettings directory={[]} />);
+  const view = render(
+    <div data-bb-plugin="agent-usage-limits">
+      <ProviderSettings directory={[]} />
+    </div>,
+  );
   const section = await view.findByRole("region", { name: "Subscriptions" });
   const dateButton = within(section).getByRole("button", { name: /Subscription date for Codex · codex@example\.test/ });
 
@@ -377,7 +381,7 @@ test("поповер календаря открывается сверху, к�
 
   fireEvent.click(dateButton);
   const topDialog = await view.findByRole("dialog");
-  assert.equal(topDialog.parentElement, window.document.body);
+  assert.equal(topDialog.parentElement, view.container.firstElementChild);
   await waitFor(() => assert.equal(topDialog.getAttribute("data-side"), "top"));
   assert.equal(topDialog.style.position, "fixed");
 

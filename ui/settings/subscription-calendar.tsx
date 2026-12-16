@@ -121,7 +121,7 @@ export function SubscriptionCalendar({
   const daysInMonth = new Date(view.year, view.month + 1, 0).getDate();
   const monthLabel = monthFormatter.format(new Date(view.year, view.month, 1));
 
-  return createPortal(
+  const calendar = (
     <div ref={containerRef} role="dialog" aria-label={label} data-side={placement.side}
       style={placement.style}
       className="z-50 w-64 rounded-md border border-border bg-popover p-2.5 text-popover-foreground shadow-md">
@@ -169,7 +169,12 @@ export function SubscriptionCalendar({
           );
         })}
       </div>
-    </div>,
-    document.body,
+    </div>
   );
+
+  // BB scopes the plugin stylesheet to its root.
+  const pluginRoot = triggerRef.current?.closest(
+    "[data-bb-plugin=agent-usage-limits], [data-bb-plugin-root]:not([data-bb-plugin])",
+  );
+  return pluginRoot ? createPortal(calendar, pluginRoot) : calendar;
 }
