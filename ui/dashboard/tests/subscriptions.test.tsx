@@ -132,8 +132,10 @@ test("карточка показывает строку «Активно до»
     assert.equal(dt.previousElementSibling?.previousElementSibling?.textContent, planLabel);
     assert.equal(dt.nextElementSibling?.nextElementSibling?.textContent, updatedLabel);
     const formatted = dt.nextElementSibling?.textContent ?? "";
-    const expected = new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(2026, 11, 20));
-    assert.equal(formatted, `${expected} 00:00`);
+    const formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+    assert.equal(formatted, formatter.format(new Date(2026, 11, 20)));
+    assert.equal(dt.nextElementSibling?.nextElementSibling?.nextElementSibling?.textContent,
+      formatter.format(new Date("2026-12-16T10:00:00Z")));
 
     assert.equal(within(withoutDateCard).queryByText(activeUntilLabel), null);
     view.unmount();

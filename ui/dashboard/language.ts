@@ -31,7 +31,6 @@ export type DashboardText = ReturnType<typeof dashboardText>;
 function formats(language: DashboardLanguage) {
   return {
     date: new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }),
-    calendarDate: new Intl.DateTimeFormat(language, { dateStyle: "medium" }),
     percent: new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 }),
     number: new Intl.NumberFormat(language),
   };
