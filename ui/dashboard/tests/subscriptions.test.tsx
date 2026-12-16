@@ -207,6 +207,7 @@ test("блок Subscriptions в настройках отображает пар
   const timeInput = within(section).getByLabelText("Reminder time") as HTMLInputElement;
   assert.equal(daysInput.value, "");
   assert.equal(daysInput.placeholder, "3");
+  assert.ok(daysInput.classList.contains("placeholder:text-foreground"));
   fireEvent.focus(daysInput);
   assert.ok(daysInput.classList.contains("placeholder:text-muted-foreground"));
   fireEvent.blur(daysInput);
@@ -215,6 +216,7 @@ test("блок Subscriptions в настройках отображает пар
   assert.equal(savedReminders.length, 0);
   assert.equal(timeInput.value, "");
   const defaultTime = within(section).getByText("20:00");
+  assert.equal(defaultTime.classList.contains("text-muted-foreground"), false);
   fireEvent.focus(timeInput);
   assert.ok(defaultTime.classList.contains("text-muted-foreground"));
   fireEvent.blur(timeInput);

@@ -15,8 +15,8 @@ export function SubscriptionsSection({ initial, providers }: {
   const [savedDays, setSavedDays] = useState(initial.usesDefaultRemindDaysBefore ? "" : String(initial.remindDaysBefore));
   const [remindDays, setRemindDays] = useState(savedDays);
   const [reminderTime, setReminderTime] = useState(initial.usesDefaultReminderTime ? "" : initial.reminderTime);
-  const [mutedDaysDefault, setMutedDaysDefault] = useState(true);
-  const [mutedTimeDefault, setMutedTimeDefault] = useState(true);
+  const [mutedDaysDefault, setMutedDaysDefault] = useState(false);
+  const [mutedTimeDefault, setMutedTimeDefault] = useState(false);
   const [accounts, setAccounts] = useState<SubscriptionAccountRow[]>(initial.accounts);
   const [draftCycles, setDraftCycles] = useState<Record<string, BillingCycle>>({});
   const [openKey, setOpenKey] = useState<string>();
