@@ -199,8 +199,16 @@ test("блок Subscriptions в настройках отображает пар
   const view = render(<ProviderSettings directory={[]} />);
 
   const section = await view.findByRole("region", { name: "Subscriptions" });
-  // Отдельный блок не находится внутри верхнего блока с Dashboard language
-  const languageButton = view.getByRole("button", { name: "Dashboard language" });
+  // Отдельный блок не находится внутри верхнего блока с Language
+  const languageButton = view.getByRole("button", { name: "Language" });
+  const dashboardSettings = view.getByRole("region", { name: "Dashboard" });
+  const orderSettings = view.getByRole("region", { name: "Order" });
+  assert.equal(dashboardSettings.parentElement, orderSettings.parentElement);
+  assert.ok(dashboardSettings.contains(languageButton));
+  assert.ok(within(dashboardSettings).getByLabelText("Snapshot freshness (s)"));
+  assert.ok(within(dashboardSettings).getByLabelText("Retry on failure (s)"));
+  assert.ok(within(orderSettings).getByRole("checkbox", { name: "Sync provider order" }));
+  assert.ok(within(orderSettings).getByRole("list", { name: "Dashboard providers" }));
   assert.equal(section.contains(languageButton), false);
 
   const daysInput = within(section).getByLabelText("Remind before (days)") as HTMLInputElement;
@@ -209,7 +217,6 @@ test("блок Subscriptions в настройках отображает пар
   assert.equal(daysInput.placeholder, "3");
   assert.ok(daysInput.classList.contains("placeholder:text-foreground"));
   fireEvent.focus(daysInput);
-  assert.ok(daysInput.classList.contains("placeholder:text-muted-foreground"));
   fireEvent.blur(daysInput);
   assert.ok(daysInput.classList.contains("placeholder:text-foreground"));
   assert.equal(daysInput.value, "");

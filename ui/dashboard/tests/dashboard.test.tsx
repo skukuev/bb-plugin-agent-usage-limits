@@ -323,7 +323,7 @@ test("settings save English and the dashboard localizes existing snapshots", asy
 
   const { ProviderSettings } = await import("../../settings/provider-settings");
   const view = render(<ProviderSettings directory={[]} />);
-  const trigger = await view.findByRole("button", { name: "Dashboard language" });
+  const trigger = await view.findByRole("button", { name: "Language" });
   assert.equal(trigger.textContent, "Russian");
   fireEvent.keyDown(trigger, { key: "Enter" });
   const menu = await view.findByRole("menu");
@@ -340,7 +340,7 @@ test("settings save English and the dashboard localizes existing snapshots", asy
   assert.ok(view.getByText("Antigravity CLI did not report the plan."));
 
   view.rerender(<ProviderSettings directory={[]} />);
-  assert.equal((await view.findByRole("button", { name: "Dashboard language" })).textContent, "English");
+  assert.equal((await view.findByRole("button", { name: "Language" })).textContent, "English");
 });
 
 test("dashboard languages localize the machine row and its separator", async (t) => {

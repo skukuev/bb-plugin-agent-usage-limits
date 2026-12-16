@@ -32,7 +32,7 @@ export function DashboardLanguageSetting({ initial }: { initial: DashboardLangua
   return (
     <div className="space-y-1">
       <div className={fieldRowClass}>
-        <span id="dashboard-language-label" className={fieldLabelClass}>Dashboard language</span>
+        <span id="dashboard-language-label" className={fieldLabelClass}>Language</span>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger
             aria-labelledby="dashboard-language-label"

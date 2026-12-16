@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { message, request, type AccountSubscription, type BillingCycle, type SubscriptionAccountRow, type SubscriptionsConfig } from "../limits-client";
 import type { orderedProviders } from "../provider-directory";
-import { fieldControlClass, fieldLabelClass, fieldRowClass } from "./field-style";
+import { fieldControlClass, fieldLabelClass, fieldRowClass, numericFieldClass } from "./field-style";
 import { SubscriptionRow } from "./subscription-row";
 
 const reminderFieldClass = `${fieldControlClass} w-24`;
@@ -15,7 +15,6 @@ export function SubscriptionsSection({ initial, providers }: {
   const [savedDays, setSavedDays] = useState(initial.usesDefaultRemindDaysBefore ? "" : String(initial.remindDaysBefore));
   const [remindDays, setRemindDays] = useState(savedDays);
   const [reminderTime, setReminderTime] = useState(initial.usesDefaultReminderTime ? "" : initial.reminderTime);
-  const [mutedDaysDefault, setMutedDaysDefault] = useState(false);
   const [mutedTimeDefault, setMutedTimeDefault] = useState(false);
   const [accounts, setAccounts] = useState<SubscriptionAccountRow[]>(initial.accounts);
   const [draftCycles, setDraftCycles] = useState<Record<string, BillingCycle>>({});
@@ -114,15 +113,11 @@ export function SubscriptionsSection({ initial, providers }: {
         </div>
         <input id="subscription-remind-days" type="number" min={0} max={365} step={1}
           aria-describedby="subscription-remind-days-hint"
-          className={`${reminderFieldClass} text-right ${mutedDaysDefault
-            ? "placeholder:text-muted-foreground placeholder:opacity-70"
-            : "placeholder:text-foreground placeholder:opacity-100"}`}
+          className={numericFieldClass}
           placeholder="3"
           value={remindDays}
           onChange={(event) => setRemindDays(event.currentTarget.value)}
-          onFocus={() => setMutedDaysDefault(true)}
           onBlur={(event) => {
-            setMutedDaysDefault(false);
             if (!event.currentTarget.validity.badInput) void saveReminderDays(event.currentTarget.value);
           }}
           onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />

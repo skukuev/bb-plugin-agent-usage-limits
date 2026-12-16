@@ -86,35 +86,39 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
     <>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!providers && !error && <p role="status" className="text-sm text-muted-foreground">Loading settings</p>}
-      {intervals && (
-        <div className="mb-3 space-y-3 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
-          <DashboardLanguageSetting initial={resolveDashboardLanguage(intervals.dashboardLanguage)} />
-          <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (s)"
-            hint="0: Refresh on open"
-            initial={intervals.refreshOverrides.freshnessSeconds}
-            fallback={intervals.refreshDefaults.freshnessSeconds} />
-          <RefreshInterval field="retrySeconds" label="Retry on failure (s)"
-            hint="0: Off"
-            initial={intervals.refreshOverrides.retrySeconds}
-            fallback={intervals.refreshDefaults.retrySeconds} />
-          <div className={fieldRowClass}>
-            <div className="min-w-0 whitespace-normal">
-              <label htmlFor="sync-provider-order" className={fieldLabelClass}>
-                Sync provider order
-              </label>
-              <p id="sync-provider-order-hint" className="text-muted-foreground">
-                {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
-              </p>
+      {intervals && cards && (
+        <div className="space-y-4 rounded-lg border border-border bg-card p-3 text-sm text-card-foreground">
+          <section aria-labelledby="dashboard-settings-heading" className="space-y-3">
+            <h3 id="dashboard-settings-heading" className="text-sm font-semibold">Dashboard</h3>
+            <DashboardLanguageSetting initial={resolveDashboardLanguage(intervals.dashboardLanguage)} />
+            <RefreshInterval field="freshnessSeconds" label="Snapshot freshness (s)"
+              hint="0: Refresh on open"
+              initial={intervals.refreshOverrides.freshnessSeconds}
+              fallback={intervals.refreshDefaults.freshnessSeconds} />
+            <RefreshInterval field="retrySeconds" label="Retry on failure (s)"
+              hint="0: Off"
+              initial={intervals.refreshOverrides.retrySeconds}
+              fallback={intervals.refreshDefaults.retrySeconds} />
+          </section>
+          <section aria-labelledby="provider-order-heading" className="space-y-3">
+            <h3 id="provider-order-heading" className="text-sm font-semibold">Order</h3>
+            <div className={fieldRowClass}>
+              <div className="min-w-0 whitespace-normal">
+                <label htmlFor="sync-provider-order" className={fieldLabelClass}>
+                  Sync provider order
+                </label>
+                <p id="sync-provider-order-hint" className="text-muted-foreground">
+                  {order.sync ? "Follow the order in Settings → Providers." : "Drag to reorder dashboard providers."}
+                </p>
+              </div>
+              <input id="sync-provider-order" type="checkbox" className="size-4 shrink-0 accent-foreground"
+                aria-describedby="sync-provider-order-hint" checked={order.sync} disabled={pending}
+                onChange={(event) => syncOrder(event.currentTarget.checked)} />
             </div>
-            <input id="sync-provider-order" type="checkbox" className="size-4 shrink-0 accent-foreground"
-              aria-describedby="sync-provider-order-hint" checked={order.sync} disabled={pending}
-              onChange={(event) => syncOrder(event.currentTarget.checked)} />
-          </div>
+            <ProviderRows rows={cards} sync={order.sync} pending={pending}
+              move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
+          </section>
         </div>
-      )}
-      {cards && (
-        <ProviderRows rows={cards} sync={order.sync} pending={pending}
-          move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
       )}
       {cards && subscriptions && <SubscriptionsSection initial={subscriptions} providers={cards} />}
     </>
