@@ -41,6 +41,7 @@
     "email": "Почта",
     "plan": "Тариф",
     "subscriptionExpiry": "Срок",
+    "subscriptionDaysRemaining": "{days} дн.",
     "updated": "Обновлено",
     "noWindows": "Нет данных об окнах лимитов."
   },

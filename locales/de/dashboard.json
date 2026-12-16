@@ -41,6 +41,7 @@
     "email": "E-Mail-Adresse",
     "plan": "Tarif",
     "subscriptionExpiry": "Gültig bis",
+    "subscriptionDaysRemaining": "{days} Tg.",
     "updated": "Zuletzt aktualisiert",
     "noWindows": "Keine Kontingentzeiträume verfügbar."
   },

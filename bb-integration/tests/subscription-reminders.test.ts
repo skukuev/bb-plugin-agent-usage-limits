@@ -171,6 +171,7 @@ test("сохраняет, возвращает в карточке и очища
     assert.deepEqual(codexAfter.accounts?.[0].subscription, {
       cycle: "monthly",
       activeUntil: "2026-12-20",
+      remainingDays: 4,
     });
     assert.deepEqual(afterSave.subscriptions.accounts, [
       {
@@ -285,6 +286,7 @@ test("сохраняет разовую дату до и после истече
   assert.equal((await api.saveReminderSettings({})).status, 200);
   assert.equal(api.notifications.length, 1);
   const loaded = await api.providers();
+  assert.equal(loaded.providers.find((provider) => provider.id === "codex")?.accounts?.[0].subscription?.remainingDays, 0);
   assert.equal(loaded.subscriptions.accounts.find((row) => row.accountId === account.accountId)?.activeUntil, entry.date);
 
   const past = await api.saveSubscription({ ...entry, date: "2026-12-18" });

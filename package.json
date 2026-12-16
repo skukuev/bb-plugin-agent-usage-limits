@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage-limits",
-  "version": "2.10.0",
+  "version": "2.10.1",
   "type": "module",
   "engines": {
     "bb": ">=0.52",

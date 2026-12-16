@@ -27,6 +27,7 @@ export type { BillingCycle };
 export type AccountSubscription = {
   cycle: BillingCycle;
   activeUntil: string;
+  remainingDays?: number;
 };
 
 export type SubscriptionAccountRow = {

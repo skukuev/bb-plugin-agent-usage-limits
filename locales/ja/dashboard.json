@@ -41,6 +41,7 @@
     "email": "メールアドレス",
     "plan": "プラン",
     "subscriptionExpiry": "有効期限",
+    "subscriptionDaysRemaining": "{days}日",
     "updated": "最終更新",
     "noWindows": "利用可能な使用枠の期間がありません。"
   },

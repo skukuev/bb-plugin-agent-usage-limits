@@ -210,7 +210,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
     machineRows.set(issue.id, { ...machineRows.get(issue.id), ...issue });
   }
   const errors = provider.machineIssues?.filter(({ status }) => isMachineIssueError(status)) ?? [];
-  const activeUntil = provider.subscription?.activeUntil;
+  const { activeUntil, remainingDays } = provider.subscription ?? {};
   const showAccount = provider.updatedAt || (machines && provider.account?.email);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
@@ -250,7 +250,10 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
               {activeUntil && (
                 <>
                   <dt className="text-muted-foreground">{t("subscriptionExpiry")}</dt>
-                  <dd>{calendarDate(activeUntil, t, formats)}</dd>
+                  <dd>
+                    {calendarDate(activeUntil, t, formats)}
+                    {remainingDays != null && ` · ${t("subscriptionDaysRemaining").replace("{days}", formats.number.format(remainingDays))}`}
+                  </dd>
                 </>
               )}
             </>

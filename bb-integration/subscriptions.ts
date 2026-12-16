@@ -100,7 +100,7 @@ export function subscriptionStore(
     return task;
   }
 
-  async function load(): Promise<StoredState> {
+  async function load(today = localCalendarDate(now())): Promise<StoredState> {
     const raw = await bb.storage.kv.get<Partial<StoredState>>(STORAGE_KEY);
     const state: StoredState = {
       reminderSettingsVersion: 1,
@@ -112,7 +112,6 @@ export function subscriptionStore(
       nextRunAt: typeof raw?.nextRunAt === "number" && Number.isFinite(raw.nextRunAt) ? raw.nextRunAt : undefined,
       entries: raw?.entries && typeof raw.entries === "object" ? { ...raw.entries } : {},
     };
-    const today = localCalendarDate(now());
     let changed = raw !== undefined && raw?.reminderSettingsVersion !== 1;
     for (const [key, entry] of Object.entries(state.entries)) {
       if (entry.cycle !== "one-time" && entry.activeUntil < today) {
@@ -188,13 +187,23 @@ export function subscriptionStore(
 
   async function attachToProvider(provider: Provider): Promise<Provider> {
     if (!provider.accounts?.length) return provider;
-    const state = await enqueue(load);
     const id = providerId.safeParse(provider.id);
     if (!id.success) return provider;
+    const { state, today } = await enqueue(async () => {
+      const today = localCalendarDate(now());
+      return { state: await load(today), today };
+    });
     const accounts: AccountCard[] = provider.accounts.map((account) => {
       const entry = state.entries[entryKey(id.data, account.accountId)];
       return entry
-        ? { ...account, subscription: { cycle: entry.cycle, activeUntil: entry.activeUntil } }
+        ? {
+          ...account,
+          subscription: {
+            cycle: entry.cycle,
+            activeUntil: entry.activeUntil,
+            remainingDays: Math.max(0, calendarDaysBetween(today, entry.activeUntil)),
+          },
+        }
         : account;
     });
     return { ...provider, accounts };

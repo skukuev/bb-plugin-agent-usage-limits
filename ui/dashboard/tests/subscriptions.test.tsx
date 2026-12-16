@@ -87,13 +87,13 @@ function providersResponse(
 
 test("карточка показывает срок подписки после тарифа во всех локалях при наличии даты", async (t) => {
   const cases = [
-    ["ru", "Тариф", "Срок", "Обновлено"],
-    ["en", "Plan", "Expires", "Updated"],
-    ["zh-Hans", "订阅方案", "到期日期", "更新时间"],
-    ["ja", "プラン", "有効期限", "最終更新"],
-    ["es", "Plan", "Vencimiento", "Última actualización"],
-    ["fr", "Abonnement", "Expiration", "Dernière actualisation"],
-    ["de", "Tarif", "Gültig bis", "Zuletzt aktualisiert"],
+    ["ru", "Тариф", "Срок", "Обновлено", "6 дн."],
+    ["en", "Plan", "Expires", "Updated", "6 d"],
+    ["zh-Hans", "订阅方案", "到期日期", "更新时间", "6天"],
+    ["ja", "プラン", "有効期限", "最終更新", "6日"],
+    ["es", "Plan", "Vencimiento", "Última actualización", "6 d"],
+    ["fr", "Abonnement", "Expiration", "Dernière actualisation", "6 j"],
+    ["de", "Tarif", "Gültig bis", "Zuletzt aktualisiert", "6 Tg."],
   ] as const;
 
   const codex: Provider = {
@@ -105,7 +105,7 @@ test("карточка показывает срок подписки после
         accountId: "acc-1",
         account: { email: "with-date@example.test", plan: "Plus" },
         updatedAt: "2026-12-16T10:00:00Z",
-        subscription: { cycle: "monthly", activeUntil: "2026-12-20" },
+        subscription: { cycle: "monthly", activeUntil: "2026-12-20", remainingDays: 6 },
         machines: [{ id: "server", name: "Server", status: "active" }],
       },
       {
@@ -121,7 +121,7 @@ test("карточка показывает срок подписки после
     "GET providers": cases.map(([lang]) => providersResponse([codex], lang)),
   });
 
-  for (const [lang, planLabel, expiryLabel, updatedLabel] of cases) {
+  for (const [lang, planLabel, expiryLabel, updatedLabel, remaining] of cases) {
     const view = render(<Dashboard directory={[]} openSettings={() => {}} />);
     const withDateCard = (await view.findByText("with-date@example.test")).closest("article")!;
     const withoutDateCard = view.getByText("without-date@example.test").closest("article")!;
@@ -131,7 +131,7 @@ test("карточка показывает срок подписки после
     const expiry = within(withDateCard).getByText(expiryLabel);
     assert.equal(expiry.tagName, "DT");
     assert.equal(expiry.previousElementSibling?.previousElementSibling?.textContent, planLabel);
-    assert.equal(expiry.nextElementSibling?.textContent, subscriptionDate);
+    assert.equal(expiry.nextElementSibling?.textContent, `${subscriptionDate} · ${remaining}`);
     const machines = expiry.nextElementSibling?.nextElementSibling;
     assert.ok(machines && machines.classList.contains("mt-1.5"));
     assert.ok(machines.nextElementSibling?.classList.contains("mt-1.5"));

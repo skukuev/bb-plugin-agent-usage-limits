@@ -41,6 +41,7 @@
     "email": "Correo electrónico",
     "plan": "Plan",
     "subscriptionExpiry": "Vencimiento",
+    "subscriptionDaysRemaining": "{days} d",
     "updated": "Última actualización",
     "noWindows": "No hay períodos de cuota disponibles."
   },

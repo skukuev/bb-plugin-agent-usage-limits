@@ -41,6 +41,7 @@
     "email": "Adresse e-mail",
     "plan": "Abonnement",
     "subscriptionExpiry": "Expiration",
+    "subscriptionDaysRemaining": "{days} j",
     "updated": "Dernière actualisation",
     "noWindows": "Aucune période de quota disponible."
   },
