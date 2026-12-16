@@ -40,7 +40,7 @@
     "refresh": "Refresh",
     "email": "Email",
     "plan": "Plan",
-    "activeUntil": "Active until",
+    "subscriptionUntil": "until {date}",
     "updated": "Updated",
     "noWindows": "No quota windows are available."
   },

@@ -210,17 +210,25 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
     machineRows.set(issue.id, { ...machineRows.get(issue.id), ...issue });
   }
   const errors = provider.machineIssues?.filter(({ status }) => isMachineIssueError(status)) ?? [];
+  const activeUntil = provider.subscription?.activeUntil;
+  const subscriptionSuffix = activeUntil
+    ? t("subscriptionUntil").replace("{date}", () => calendarDate(activeUntil, t, formats))
+    : undefined;
   const showAccount = provider.updatedAt || (machines && provider.account?.email);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+        <h2 className="flex min-w-0 items-center gap-2 font-semibold"
+          aria-label={subscriptionSuffix ? `${provider.name} ${subscriptionSuffix}` : undefined}>
           <ProviderIcon providerKind="agent" provider={icon} className="size-5 shrink-0" aria-hidden />
-          {url ? (
-            <a className="break-words underline underline-offset-2" href={url} target="_blank" rel="noopener noreferrer">
-              {provider.name}
-            </a>
-          ) : <span className="break-words">{provider.name}</span>}
+          <span className="min-w-0 break-words">
+            {url ? (
+              <a className="underline underline-offset-2" href={url} target="_blank" rel="noopener noreferrer">
+                {provider.name}
+              </a>
+            ) : provider.name}
+            {subscriptionSuffix && <>{" "}<span className="text-sm font-normal">{subscriptionSuffix}</span></>}
+          </span>
         </h2>
         {pending ? (
           <span role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -244,15 +252,8 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
             <>
               <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
               <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
-              {provider.subscription?.activeUntil && (
-                <>
-                  <dt className="text-muted-foreground">{t("activeUntil")}</dt>
-                  <dd>{calendarDate(provider.subscription.activeUntil, t, formats)}</dd>
-                </>
-              )}
             </>
           )}
-          {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}
           {machineRows.size > 0 && (
             <>
               <dt className="text-muted-foreground">{t("machines")}</dt>
@@ -272,6 +273,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
               </dd>
             </>
           )}
+          {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}
         </dl>
       )}
       {showAccount && (

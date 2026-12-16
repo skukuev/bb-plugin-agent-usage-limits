@@ -379,7 +379,7 @@ test("dashboard languages localize the machine row and its separator", async (t)
     const codex = view.getByRole("button", { name: refresh }).closest("article")!;
     assert.ok(within(codex).getByRole("region", { name: /Codex/ }));
     const machines = view.getAllByText(machinesLabel).find((row) => row.closest("article") !== codex)!;
-    assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, updated);
+    assert.equal(machines.nextElementSibling?.nextElementSibling?.textContent, updated);
     assert.equal(machines.nextElementSibling?.textContent, `Server${separator}Laptop`);
     view.unmount();
   }
@@ -423,7 +423,7 @@ test("карточки Antigravity показывают машины и обно
   assert.ok(within(first).getByText("Server"));
   assert.ok(within(first).getByText("Laptop"));
   const machines = within(first).getByText("Машины");
-  assert.equal(machines.previousElementSibling?.previousElementSibling?.textContent, "Обновлено");
+  assert.equal(machines.nextElementSibling?.nextElementSibling?.textContent, "Обновлено");
   assert.equal(machines.nextElementSibling?.textContent, "Server, Laptop, Workspace, Tablet, Phone");
   assert.ok(within(first).getByRole("img", { name: "Активна" }));
   assert.ok(within(first).getByRole("img", { name: "Не в сети" }).classList.contains("bg-muted-foreground"));

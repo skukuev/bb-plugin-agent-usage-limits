@@ -40,7 +40,7 @@
     "refresh": "Обновить",
     "email": "Почта",
     "plan": "Тариф",
-    "activeUntil": "Активно до",
+    "subscriptionUntil": "до {date}",
     "updated": "Обновлено",
     "noWindows": "Нет данных об окнах лимитов."
   },

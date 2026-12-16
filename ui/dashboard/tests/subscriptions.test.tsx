@@ -85,15 +85,15 @@ function providersResponse(
   });
 }
 
-test("карточка показывает строку «Активно до» под «Тариф» во всех 7 локалях и скрывает её без даты", async (t) => {
+test("карточка показывает срок подписки в заголовке во всех локалях при наличии даты", async (t) => {
   const cases = [
-    ["ru", "Тариф", "Активно до", "Обновлено"],
-    ["en", "Plan", "Active until", "Updated"],
-    ["zh-Hans", "订阅方案", "有效期至", "更新时间"],
-    ["ja", "プラン", "有効期限", "最終更新"],
-    ["es", "Plan", "Activo hasta", "Última actualización"],
-    ["fr", "Abonnement", "Actif jusqu’au", "Dernière actualisation"],
-    ["de", "Tarif", "Aktiv bis", "Zuletzt aktualisiert"],
+    ["ru", "до {date}", "Обновлено"],
+    ["en", "until {date}", "Updated"],
+    ["zh-Hans", "至 {date}", "更新时间"],
+    ["ja", "{date}まで", "最終更新"],
+    ["es", "hasta {date}", "Última actualización"],
+    ["fr", "jusqu’au {date}", "Dernière actualisation"],
+    ["de", "bis {date}", "Zuletzt aktualisiert"],
   ] as const;
 
   const codex: Provider = {
@@ -121,23 +121,20 @@ test("карточка показывает строку «Активно до»
     "GET providers": cases.map(([lang]) => providersResponse([codex], lang)),
   });
 
-  for (const [lang, planLabel, activeUntilLabel, updatedLabel] of cases) {
+  for (const [lang, until, updatedLabel] of cases) {
     const view = render(<Dashboard directory={[]} openSettings={() => {}} />);
     const withDateCard = (await view.findByText("with-date@example.test")).closest("article")!;
     const withoutDateCard = view.getByText("without-date@example.test").closest("article")!;
 
-    const dt = within(withDateCard).getByText(activeUntilLabel);
-    assert.equal(dt.tagName, "DT");
-    // Строка находится сразу после «Тариф» и перед «Обновлено»
-    assert.equal(dt.previousElementSibling?.previousElementSibling?.textContent, planLabel);
-    assert.equal(dt.nextElementSibling?.nextElementSibling?.textContent, updatedLabel);
-    const formatted = dt.nextElementSibling?.textContent ?? "";
     const formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
-    assert.equal(formatted, formatter.format(new Date(2026, 11, 20)));
-    assert.equal(dt.nextElementSibling?.nextElementSibling?.nextElementSibling?.textContent,
+    const suffix = until.replace("{date}", formatter.format(new Date(2026, 11, 20)));
+    const heading = within(withDateCard).getByRole("heading", { name: `Codex ${suffix}` });
+    assert.equal(within(heading).getByRole("link").textContent, "Codex");
+    assert.equal(within(heading).getByText(suffix).className, "text-sm font-normal");
+    assert.equal(within(withDateCard).getByText(updatedLabel).nextElementSibling?.textContent,
       formatter.format(new Date("2026-12-16T10:00:00Z")));
 
-    assert.equal(within(withoutDateCard).queryByText(activeUntilLabel), null);
+    assert.equal(within(withoutDateCard).getByRole("heading").textContent, "Codex");
     view.unmount();
   }
 });
