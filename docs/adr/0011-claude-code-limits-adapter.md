@@ -56,7 +56,9 @@
 
 ## Верификация
 
-Реализация покрывается контрактными тестами на моках `bb.sdk.system.providerStates` и `bb.sdk.system.usageLimits` (объединение машин по `accountEmail` и по `accountKey`, раздельные анонимные карточки при обоих `null`, стабильность нумерации `#N`, фоллбек на кэш, маппинг статусов `not_installed`/`unauthenticated`/`expired`/`error`, группировка модельных окон, пропуск `extra_usage` с `cost`, отображение «Аккаунт» в карточке и в **Subscriptions**). Перед публичным выходом `3.1.0` дополнительно рекомендуется сверить реальный вывод `bb settings usage --json` на экземпляре BB с активной подпиской Claude Code.
+- **Интеграционная проверка общего адаптера вживую через Codex:** поскольку в распоряжении есть активная подписка Codex и официальный встроенный провайдер BB (`provider-codex`), сам общий адаптер BB SDK (`providerStates` + `usageLimits`, кэш `refresh: false` / `true`, чтение `accountEmail`, `accountKey`, `planLabel`, `windows[]` и раскладка окон `five-hour` / `weekly`) проверяется вживую на реальном BB-сервере с `providerId: "codex"` (при этом в бою Codex продолжает работать на своём нативном адаптере со сбросами и `rateLimitsByLimitId`). Дополнительно анонимный сценарий (`accountEmail: null`, `accountKey: null`) можно проверить вживую на `acp-antigravity`.
+- **Контрактные автотесты на моках BB SDK:** покрываются объединение машин по `accountEmail` и по `accountKey`, раздельные анонимные карточки при обоих `null`, стабильность нумерации `#N`, фоллбек на кэш, маппинг статусов `not_installed`/`unauthenticated`/`expired`/`error`, группировка модельных окон, пропуск `extra_usage` с `cost`, отображение «Аккаунт» в карточке и в **Subscriptions**.
+- **Сверка специфичных полей Claude Code:** перед публичным выходом `3.1.0` дополнительно рекомендуется сверить реальный вывод `bb settings usage --json` на экземпляре BB с активной подпиской Claude Code.
 
 ## Рассмотренные варианты
 
