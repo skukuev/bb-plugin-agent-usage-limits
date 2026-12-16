@@ -1,4 +1,5 @@
 import { experimental_ProviderIcon as ProviderIcon, type ExperimentalProviderIconProps } from "@get-bb/plugin-sdk/app";
+import { useRef } from "react";
 import type { BillingCycle, SubscriptionAccountRow } from "../limits-client";
 import { SubscriptionCalendar } from "./subscription-calendar";
 
@@ -45,13 +46,14 @@ export function SubscriptionRow({
   onClearDate: () => void;
   onClose: () => void;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const label = `Subscription date for ${providerName} · ${row.email}`;
   return (
     <li className="bg-background px-3 py-1.5 text-sm">
       <div className="flex min-h-8 items-center gap-2">
         <ProviderIcon providerKind="agent" provider={icon} className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate" title={row.email}>{row.email}</span>
-        <button type="button" disabled={isBusy}
+        <button ref={triggerRef} type="button" disabled={isBusy}
           aria-expanded={isOpen}
           aria-label={`${label}: ${formatDateButton(row.activeUntil)}`}
           className="h-8 shrink-0 rounded-md border border-border bg-background px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
@@ -72,6 +74,7 @@ export function SubscriptionRow({
           cycle={cycle}
           selectedDate={row.activeUntil}
           disabled={isBusy}
+          triggerRef={triggerRef}
           onCycleChange={onCycleChange}
           onSelectDate={onSelectDate}
           onClose={onClose} />

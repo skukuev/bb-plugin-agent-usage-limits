@@ -340,3 +340,66 @@ test("поповер календаря показывает radio Monthly/Yearl
   // Дата на кнопке не изменилась
   assert.ok(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
 });
+
+test("поповер календаря открывается сверху, когда снизу не хватает места, и снизу при достаточном месте", async (t) => {
+  const providers: Provider[] = [
+    { id: "codex", name: "Codex", enabled: true },
+  ];
+  const subscriptions: SubscriptionsConfig = {
+    remindDaysBefore: 3,
+    reminderTime: "20:00",
+    serverTimeZone: "Europe/Moscow",
+    accounts: [
+      {
+        providerId: "codex",
+        accountId: "acc-codex",
+        email: "codex@example.test",
+        cycle: "monthly",
+        activeUntil: "2026-12-20",
+      },
+    ],
+  };
+
+  const { window, render, fireEvent, waitFor, within } = await setup(t, {
+    "GET providers": [providersResponse(providers, "ru", subscriptions)],
+  });
+  Object.defineProperty(window, "innerHeight", { value: 600, configurable: true });
+  Object.defineProperty(window, "innerWidth", { value: 400, configurable: true });
+
+  const { ProviderSettings } = await import("../../settings/provider-settings");
+  const view = render(<ProviderSettings directory={[]} />);
+  const section = await view.findByRole("region", { name: "Subscriptions" });
+  const dateButton = within(section).getByRole("button", { name: /Subscription date for Codex · codex@example\.test/ });
+
+  // Снизу всего 20px, сверху 548px → поповер должен открыться сверху и рендериться в портале (не внутри <li>)
+  let buttonRect = { top: 548, bottom: 580, left: 260, right: 360, width: 100, height: 32, x: 260, y: 548, toJSON: () => ({}) };
+  t.mock.method(dateButton, "getBoundingClientRect", () => buttonRect);
+
+  fireEvent.click(dateButton);
+  const topDialog = await view.findByRole("dialog");
+  assert.equal(topDialog.parentElement, window.document.body);
+  await waitFor(() => assert.equal(topDialog.getAttribute("data-side"), "top"));
+  assert.equal(topDialog.style.position, "fixed");
+
+  // Повторный клик по кнопке закрывает поповер
+  fireEvent.click(dateButton);
+  await waitFor(() => assert.equal(view.queryByRole("dialog"), null));
+
+  // Снизу 480px (достаточно места) → поповер открывается снизу
+  buttonRect = { top: 88, bottom: 120, left: 260, right: 360, width: 100, height: 32, x: 260, y: 88, toJSON: () => ({}) };
+  fireEvent.click(dateButton);
+  const bottomDialog = await view.findByRole("dialog");
+  await waitFor(() => assert.equal(bottomDialog.getAttribute("data-side"), "bottom"));
+  assert.equal(bottomDialog.style.top, "124px");
+
+  // Нажатие / фокус на поле выбора времени при открытом попапе закрывает попап
+  const timeInput = within(section).getByLabelText("Reminder time");
+  fireEvent.mouseDown(timeInput);
+  await waitFor(() => assert.equal(view.queryByRole("dialog"), null));
+
+  // Повторно открываем и проверяем закрытие через focus (например, системный пикер времени)
+  fireEvent.click(dateButton);
+  await view.findByRole("dialog");
+  fireEvent.focusIn(timeInput);
+  await waitFor(() => assert.equal(view.queryByRole("dialog"), null));
+});
