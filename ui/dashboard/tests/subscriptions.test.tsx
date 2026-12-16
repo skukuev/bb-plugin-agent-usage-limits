@@ -1,0 +1,342 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { JSDOM } from "jsdom";
+import * as React from "react";
+import type { Provider, SubscriptionsConfig } from "../../limits-client";
+import { Dashboard } from "../dashboard";
+
+let rtlPromise: Promise<typeof import("@testing-library/react")> | undefined;
+function loadRtl() {
+  return rtlPromise ??= import("@testing-library/react");
+}
+
+type Reply = (init?: RequestInit) => Response | Promise<Response>;
+type Routes = Record<string, Reply[]>;
+
+async function setup(t: TestContext, routes: Routes) {
+  const { window } = new JSDOM("", { url: "http://bb.test" });
+  const host = globalThis as typeof globalThis & { __bbPluginRuntime?: unknown };
+  const globals = {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    HTMLInputElement: window.HTMLInputElement,
+    Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    MutationObserver: window.MutationObserver,
+    CustomEvent: window.CustomEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    __bbPluginRuntime: {
+      react: React,
+      pluginSdkApp: {
+        experimental_ProviderIcon: ({ provider }: { provider: { id?: string } }) => (
+          <span data-provider-icon={provider.id ?? "fallback"} aria-hidden="true" />
+        ),
+      },
+    },
+  };
+  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(host, key)] as const);
+  Object.assign(host, globals);
+  const rtl = await loadRtl();
+
+  const unexpected: string[] = [];
+  t.mock.method(host, "fetch", async (input: string, init?: RequestInit) => {
+    const prefix = "/api/v1/plugins/agent-usage-limits/http/api/";
+    const route = `${init?.method ?? "GET"} ${input.startsWith(prefix) ? input.slice(prefix.length) : input}`;
+    const reply = routes[route]?.shift();
+    if (reply) return reply(init);
+    unexpected.push(route);
+    throw new Error(`Unexpected request: ${route}`);
+  });
+
+  t.after(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    rtl.cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    window.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(host, key, descriptor);
+      else Reflect.deleteProperty(host, key);
+    }
+    assert.deepEqual(unexpected, []);
+    assert.deepEqual(Object.keys(routes).filter((route) => routes[route].length > 0), []);
+  });
+
+  return { window, ...rtl };
+}
+
+function providersResponse(
+  providers: Provider[],
+  dashboardLanguage = "ru",
+  subscriptions?: SubscriptionsConfig,
+): Reply {
+  return () => Response.json({
+    providers,
+    dashboardLanguage,
+    refreshDefaults: { freshnessSeconds: 120, retrySeconds: 0 },
+    refreshOverrides: { freshnessSeconds: null, retrySeconds: null },
+    subscriptions: subscriptions ?? {
+      remindDaysBefore: 3,
+      reminderTime: "20:00",
+      serverTimeZone: "Europe/Moscow",
+      accounts: [],
+    },
+  });
+}
+
+test("карточка показывает строку «Активно до» под «Тариф» во всех 7 локалях и скрывает её без даты", async (t) => {
+  const cases = [
+    ["ru", "Тариф", "Активно до", "Обновлено"],
+    ["en", "Plan", "Active until", "Updated"],
+    ["zh-Hans", "订阅方案", "有效期至", "更新时间"],
+    ["ja", "プラン", "有効期限", "最終更新"],
+    ["es", "Plan", "Activo hasta", "Última actualización"],
+    ["fr", "Abonnement", "Actif jusqu’au", "Dernière actualisation"],
+    ["de", "Tarif", "Aktiv bis", "Zuletzt aktualisiert"],
+  ] as const;
+
+  const codex: Provider = {
+    id: "codex",
+    name: "Codex",
+    enabled: true,
+    accounts: [
+      {
+        accountId: "acc-1",
+        account: { email: "with-date@example.test", plan: "Plus" },
+        updatedAt: "2026-12-16T10:00:00Z",
+        subscription: { cycle: "monthly", activeUntil: "2026-12-20" },
+        machines: [{ id: "server", name: "Server", status: "active" }],
+      },
+      {
+        accountId: "acc-2",
+        account: { email: "without-date@example.test", plan: "Plus" },
+        updatedAt: "2026-12-16T10:00:00Z",
+        machines: [{ id: "server", name: "Server", status: "active" }],
+      },
+    ],
+  };
+
+  const { render, within } = await setup(t, {
+    "GET providers": cases.map(([lang]) => providersResponse([codex], lang)),
+  });
+
+  for (const [lang, planLabel, activeUntilLabel, updatedLabel] of cases) {
+    const view = render(<Dashboard directory={[]} openSettings={() => {}} />);
+    const withDateCard = (await view.findByText("with-date@example.test")).closest("article")!;
+    const withoutDateCard = view.getByText("without-date@example.test").closest("article")!;
+
+    const dt = within(withDateCard).getByText(activeUntilLabel);
+    assert.equal(dt.tagName, "DT");
+    // Строка находится сразу после «Тариф» и перед «Обновлено»
+    assert.equal(dt.previousElementSibling?.previousElementSibling?.textContent, planLabel);
+    assert.equal(dt.nextElementSibling?.nextElementSibling?.textContent, updatedLabel);
+    const formatted = dt.nextElementSibling?.textContent ?? "";
+    const expected = new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(2026, 11, 20));
+    assert.equal(formatted, expected);
+
+    assert.equal(within(withoutDateCard).queryByText(activeUntilLabel), null);
+    view.unmount();
+  }
+});
+
+test("блок Subscriptions в настройках отображает параметры напоминаний, список связок с иконкой очистки и сохраняет изменения", async (t) => {
+  const savedReminders: Array<Record<string, unknown>> = [];
+  const savedSubscriptions: Array<Record<string, unknown>> = [];
+
+  const providers: Provider[] = [
+    { id: "codex", name: "Codex", enabled: true },
+    { id: "agy", name: "Antigravity", enabled: true },
+  ];
+  const subscriptions: SubscriptionsConfig = {
+    remindDaysBefore: 3,
+    reminderTime: "20:00",
+    serverTimeZone: "Europe/Moscow",
+    accounts: [
+      {
+        providerId: "codex",
+        accountId: "acc-codex",
+        email: "codex@example.test",
+        cycle: "monthly",
+        activeUntil: "2026-12-20",
+      },
+      {
+        providerId: "agy",
+        accountId: "acc-agy-offline",
+        email: "offline@example.test",
+      },
+    ],
+  };
+
+  const { render, fireEvent, waitFor, within } = await setup(t, {
+    "GET providers": [providersResponse(providers, "ru", subscriptions)],
+    "POST subscription-reminders": [
+      (init) => {
+        const body = JSON.parse(String(init?.body));
+        savedReminders.push(body);
+        return Response.json({ remindDaysBefore: body.remindDaysBefore ?? 3, reminderTime: body.reminderTime ?? "20:00" });
+      },
+      (init) => {
+        const body = JSON.parse(String(init?.body));
+        savedReminders.push(body);
+        return Response.json({ remindDaysBefore: body.remindDaysBefore ?? 5, reminderTime: body.reminderTime ?? "21:15" });
+      },
+    ],
+    "POST subscriptions": [
+      (init) => {
+        const body = JSON.parse(String(init?.body));
+        savedSubscriptions.push(body);
+        return Response.json({ subscription: null });
+      },
+    ],
+  });
+
+  const { ProviderSettings } = await import("../../settings/provider-settings");
+  const view = render(<ProviderSettings directory={[]} />);
+
+  const section = await view.findByRole("region", { name: "Subscriptions" });
+  // Отдельный блок не находится внутри верхнего блока с Dashboard language
+  const languageButton = view.getByRole("button", { name: "Dashboard language" });
+  assert.equal(section.contains(languageButton), false);
+
+  const daysInput = within(section).getByLabelText("Remind before (days)") as HTMLInputElement;
+  const timeInput = within(section).getByLabelText("Reminder time") as HTMLInputElement;
+  assert.equal(daysInput.value, "3");
+  assert.equal(timeInput.value, "20:00");
+  assert.ok(within(section).getByText(/Europe\/Moscow/));
+
+  // Изменение количества дней и времени запуска
+  fireEvent.change(daysInput, { target: { value: "5" } });
+  fireEvent.blur(daysInput);
+  await waitFor(() => assert.equal(savedReminders.length, 1));
+  assert.deepEqual(savedReminders[0], { remindDaysBefore: 5 });
+
+  fireEvent.change(timeInput, { target: { value: "21:15" } });
+  await waitFor(() => assert.equal(savedReminders.length, 2));
+  assert.deepEqual(savedReminders[1], { reminderTime: "21:15" });
+
+  // Строки списка: иконка провайдера, почта, дата, иконка очистки
+  const rows = within(section).getAllByRole("listitem");
+  assert.equal(rows.length, 2);
+
+  const codexRow = within(rows[0]);
+  assert.ok(rows[0].querySelector('[data-provider-icon="codex"]'));
+  assert.ok(codexRow.getByText("codex@example.test"));
+  const expectedDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(2026, 11, 20));
+  assert.ok(codexRow.getByRole("button", { name: new RegExp(expectedDate) }));
+  const clearCodex = codexRow.getByRole("button", { name: /Clear subscription date for Codex · codex@example\.test/ });
+  assert.equal(clearCodex.hasAttribute("disabled"), false);
+
+  // Офлайн-аккаунт без даты — кнопка очистки неактивна
+  const offlineRow = within(rows[1]);
+  assert.ok(rows[1].querySelector('[data-provider-icon="acp-antigravity"]'));
+  assert.ok(offlineRow.getByText("offline@example.test"));
+  assert.ok(offlineRow.getByRole("button", { name: /Not set/ }));
+  const clearOffline = offlineRow.getByRole("button", { name: /Clear subscription date for Antigravity · offline@example\.test/ });
+  assert.equal(clearOffline.hasAttribute("disabled"), true);
+
+  // Очистка даты иконкой корзины
+  fireEvent.click(clearCodex);
+  await waitFor(() => assert.equal(savedSubscriptions.length, 1));
+  assert.deepEqual(savedSubscriptions[0], {
+    providerId: "codex",
+    accountId: "acc-codex",
+    date: null,
+  });
+  await waitFor(() => assert.ok(codexRow.getByRole("button", { name: /Not set/ })));
+  assert.equal(clearCodex.hasAttribute("disabled"), true);
+});
+
+test("поповер календаря показывает radio Monthly/Yearly, сохраняет сразу по клику по дню и меняет период без пересчёта даты", async (t) => {
+  const saved: Array<Record<string, unknown>> = [];
+  const providers: Provider[] = [
+    { id: "kimi", name: "Kimi Code", enabled: true },
+  ];
+  const subscriptions: SubscriptionsConfig = {
+    remindDaysBefore: 3,
+    reminderTime: "20:00",
+    serverTimeZone: "Europe/Moscow",
+    accounts: [
+      {
+        providerId: "kimi",
+        accountId: "acc-kimi",
+        email: "kimi@example.test",
+      },
+    ],
+  };
+
+  const { render, fireEvent, waitFor, within } = await setup(t, {
+    "GET providers": [providersResponse(providers, "ru", subscriptions)],
+    "POST subscriptions": [
+      (init) => {
+        const body = JSON.parse(String(init?.body));
+        saved.push(body);
+        // Сервер сдвинул прошедшую дату на +1 месяц
+        return Response.json({ subscription: { cycle: body.cycle, activeUntil: "2027-01-10" } });
+      },
+      (init) => {
+        const body = JSON.parse(String(init?.body));
+        saved.push(body);
+        // Смена периода без пересчёта даты
+        return Response.json({ subscription: { cycle: body.cycle, activeUntil: "2027-01-10" } });
+      },
+    ],
+  });
+
+  const { ProviderSettings } = await import("../../settings/provider-settings");
+  const view = render(<ProviderSettings directory={[]} />);
+  const section = await view.findByRole("region", { name: "Subscriptions" });
+
+  // Открываем поповер для аккаунта без даты
+  const dateButton = within(section).getByRole("button", { name: /Subscription date for Kimi Code · kimi@example\.test/ });
+  fireEvent.click(dateButton);
+
+  const dialog = await view.findByRole("dialog", { name: /Subscription date for Kimi Code · kimi@example\.test/ });
+  const monthly = within(dialog).getByRole("radio", { name: "Monthly" }) as HTMLInputElement;
+  const yearly = within(dialog).getByRole("radio", { name: "Yearly" }) as HTMLInputElement;
+  assert.equal(monthly.checked, true);
+  assert.equal(yearly.checked, false);
+
+  // Переключение на Yearly до выбора даты не отправляет запрос, а меняет выбранный период для следующего клика по календарю
+  fireEvent.click(yearly);
+  assert.equal(yearly.checked, true);
+  assert.equal(monthly.checked, false);
+  assert.equal(saved.length, 0);
+
+  // Возвращаем Monthly и кликаем 10-е число текущего отображаемого месяца → мгновенное сохранение и закрытие поповера
+  fireEvent.click(monthly);
+  assert.equal(monthly.checked, true);
+  const day10 = within(dialog).getByRole("button", { name: /10$/ });
+  fireEvent.click(day10);
+
+  await waitFor(() => assert.equal(saved.length, 1));
+  assert.equal(saved[0].providerId, "kimi");
+  assert.equal(saved[0].accountId, "acc-kimi");
+  assert.equal(saved[0].email, "kimi@example.test");
+  assert.equal(saved[0].cycle, "monthly");
+  assert.match(String(saved[0].date), /^\d{4}-\d{2}-10$/);
+
+  // Поповер закрылся, на кнопке отображается дата, возвращённая сервером (после сдвига)
+  await waitFor(() => assert.equal(view.queryByRole("dialog"), null));
+  const expectedShifted = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(2027, 0, 10));
+  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+
+  // Повторно открываем поповер и переключаем Monthly → Yearly: сохраняется сразу без пересчёта даты
+  fireEvent.click(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+  const reopened = await view.findByRole("dialog");
+  assert.ok(within(reopened).getByText("January 2027"));
+  const yearlyAgain = within(reopened).getByRole("radio", { name: "Yearly" }) as HTMLInputElement;
+  fireEvent.click(yearlyAgain);
+
+  await waitFor(() => assert.equal(saved.length, 2));
+  await waitFor(() => assert.equal(yearlyAgain.disabled, false));
+  assert.deepEqual(saved[1], {
+    providerId: "kimi",
+    accountId: "acc-kimi",
+    email: "kimi@example.test",
+    cycle: "yearly",
+  });
+  assert.equal(yearlyAgain.checked, true);
+  // Дата на кнопке не изменилась
+  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+});

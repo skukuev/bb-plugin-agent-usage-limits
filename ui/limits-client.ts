@@ -20,10 +20,33 @@ export type Machine = {
   confirmedAt?: string;
 };
 
+export type BillingCycle = "monthly" | "yearly";
+
+export type AccountSubscription = {
+  cycle: BillingCycle;
+  activeUntil: string;
+};
+
+export type SubscriptionAccountRow = {
+  providerId: string;
+  accountId: string;
+  email: string;
+  cycle?: BillingCycle;
+  activeUntil?: string;
+};
+
+export type SubscriptionsConfig = {
+  remindDaysBefore: number;
+  reminderTime: string;
+  serverTimeZone: string;
+  accounts: SubscriptionAccountRow[];
+};
+
 export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "resets" | "updatedAt"> & {
   accountId: string;
   account: { email: string; plan?: string; region?: string };
   machines: Machine[];
+  subscription?: AccountSubscription;
 };
 
 export type MachineIssue = {
@@ -50,6 +73,7 @@ export type Provider = {
   accountError?: string;
   error?: string;
   updatedAt?: string;
+  subscription?: AccountSubscription;
   resets?: { availableCount: number; credits: { expiresAt?: number | string | null }[] };
 };
 

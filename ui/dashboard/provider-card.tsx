@@ -16,6 +16,13 @@ function date(value: number | string | null | undefined, t: DashboardText, forma
   return Number.isNaN(time) ? t("unknown") : formats.date.format(time);
 }
 
+function calendarDate(value: string, t: DashboardText, formats: Formats) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return t("unknown");
+  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(parsed.getTime()) ? t("unknown") : formats.calendarDate.format(parsed);
+}
+
 function timeUntilReset(time: number, t: DashboardText) {
   if (Number.isNaN(time)) return null;
   const minutes = Math.max(0, Math.floor((time - Date.now()) / 60_000));
@@ -237,6 +244,12 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
             <>
               <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
               <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
+              {provider.subscription?.activeUntil && (
+                <>
+                  <dt className="text-muted-foreground">{t("activeUntil")}</dt>
+                  <dd>{calendarDate(provider.subscription.activeUntil, t, formats)}</dd>
+                </>
+              )}
             </>
           )}
           {provider.updatedAt && <><dt className="text-muted-foreground">{t("updated")}</dt><dd>{date(provider.updatedAt, t, formats)}</dd></>}

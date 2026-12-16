@@ -6,6 +6,7 @@ import { accountKey, providerContract, providerId, resetKey } from "./provider-c
 import type { Provider, RefreshPolicy } from "../ui/limits-client";
 import { codexReset } from "./codex-reset";
 import { registerWorker } from "./limits-process";
+import { reminderSettingsSchema, subscriptionStore, subscriptionUpdateSchema, type SubscriptionOptions } from "./subscriptions";
 
 const pluginDir = fileURLToPath(new URL("../", import.meta.url));
 const resetBody = z.strictObject({ accountId: accountKey.optional() });
@@ -30,11 +31,25 @@ export default function activate(bb: BbPluginApi) {
   registerUsageLimits(bb, registerWorker(bb, pluginDir));
 }
 
-export function registerUsageLimits(bb: BbPluginApi, request: (path: string, options?: RequestInit) => Promise<Response>) {
+export function registerUsageLimits(
+  bb: BbPluginApi,
+  request: (path: string, options?: RequestInit) => Promise<Response>,
+  subscriptionOptions?: SubscriptionOptions,
+) {
   const host = bb.hosts.experimental_client({ contract: providerContract });
   const providers = new Map(providerId.options.map((id) => [id, providerAccounts(bb, host, id)]));
+  const subscriptions = subscriptionStore(bb, async () => {
+    const response = await request("/api/providers");
+    if (!response.ok) return [];
+    const data: { providers?: Array<{ id: string; name: string; enabled: boolean }> } = await response.json();
+    return data.providers ?? [];
+  }, subscriptionOptions);
   const reset = codexReset(bb, host);
-  bb.onDispose(() => providers.forEach((provider) => provider.cancel()));
+  subscriptions.start();
+  bb.onDispose(() => {
+    subscriptions.dispose();
+    providers.forEach((provider) => provider.cancel());
+  });
   const forward = async (path: string, options?: RequestInit) =>
     dashboardResponse(await request(path, options));
 
@@ -58,14 +73,17 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
             const service = id.success ? providers.get(id.data) : undefined;
             if (!service) return entry;
             try {
-              return path === "/api/providers" ? await service.current(entry, options) : await service.refresh(entry, options);
+              const current = path === "/api/providers" ? await service.current(entry, options) : await service.refresh(entry, options);
+              return await subscriptions.attachToProvider(current);
             } catch {
               return { ...entry, error: "The dashboard server is unavailable." };
             }
           }));
-          return dashboardResponse(Response.json(path === "/api/providers"
-            ? { ...data, providers: listing }
-            : { updatedAt: new Date().toISOString(), providers: listing }));
+          if (path === "/api/providers") {
+            const summary = await subscriptions.buildConfig(listing);
+            return dashboardResponse(Response.json({ ...data, providers: listing, subscriptions: summary }));
+          }
+          return dashboardResponse(Response.json({ updatedAt: new Date().toISOString(), providers: listing }));
         }
         const id = providerId.parse(path.slice("/api/limits/".length));
         const provider = data.providers.find((entry) => entry.id === id);
@@ -73,7 +91,7 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
         const target = context.req.query("account");
         if (target !== undefined && !accountKey.safeParse(target).success) return jsonError(400, "Invalid account.");
         const result = await providers.get(id)!.refresh(provider, { ...options, target, mode: context.req.query("mode") });
-        return dashboardResponse(Response.json(result));
+        return dashboardResponse(Response.json(await subscriptions.attachToProvider(result)));
       } catch {
         return jsonError(503, "The dashboard server is unavailable.");
       }
@@ -104,12 +122,35 @@ export function registerUsageLimits(bb: BbPluginApi, request: (path: string, opt
         });
         const id = providerId.safeParse(disabled);
         if (result.ok && id.success) providers.get(id.data)?.cancel();
+        if (result.ok && path === "/api/providers" && !id.success) subscriptions.checkDue();
         return result;
       } catch {
         return jsonError(503, "The dashboard server is unavailable. Try saving again.");
       }
     });
   }
+
+  bb.http.route("POST", "/api/subscriptions", async (context) => {
+    const fetchSite = context.req.header("Sec-Fetch-Site");
+    if (fetchSite && fetchSite !== "same-origin") {
+      return jsonError(403, "Open the plugin settings to change options.");
+    }
+    const parsed = subscriptionUpdateSchema.safeParse(await context.req.json().catch(() => undefined));
+    if (!parsed.success) return jsonError(400, "Invalid subscription update.");
+    const subscription = await subscriptions.saveSubscription(parsed.data);
+    return dashboardResponse(Response.json({ subscription }));
+  });
+
+  bb.http.route("POST", "/api/subscription-reminders", async (context) => {
+    const fetchSite = context.req.header("Sec-Fetch-Site");
+    if (fetchSite && fetchSite !== "same-origin") {
+      return jsonError(403, "Open the plugin settings to change options.");
+    }
+    const parsed = reminderSettingsSchema.safeParse(await context.req.json().catch(() => undefined));
+    if (!parsed.success) return jsonError(400, "Invalid reminder settings.");
+    const result = await subscriptions.saveReminderSettings(parsed.data);
+    return dashboardResponse(Response.json(result));
+  });
 
   bb.http.route("POST", "/api/reset", async (context) => {
     const key = context.req.header("X-Codex-Reset-Id");

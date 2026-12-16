@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { message, request, type Provider, type RefreshPolicy } from "../limits-client";
+import { message, request, type Provider, type RefreshPolicy, type SubscriptionsConfig } from "../limits-client";
 
 import { resolveDashboardLanguage } from "../dashboard/language";
 import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
@@ -7,6 +7,7 @@ import { DashboardLanguageSetting } from "./dashboard-language";
 import { fieldLabelClass, fieldRowClass } from "./field-style";
 import { ProviderRows } from "./provider-rows";
 import { RefreshInterval } from "./refresh-interval";
+import { SubscriptionsSection } from "./subscriptions-section";
 
 type RefreshIntervals = {
   refreshDefaults: RefreshPolicy;
@@ -19,15 +20,17 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
   const [order, setOrder] = useState(defaultProviderOrder);
   const [pending, setPending] = useState(false);
   const [intervals, setIntervals] = useState<RefreshIntervals>();
+  const [subscriptions, setSubscriptions] = useState<SubscriptionsConfig>();
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ providers: Provider[]; providerOrder?: ProviderOrder } & RefreshIntervals>("providers", { signal: controller.signal })
-      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage, providerOrder }) => {
+    request<{ providers: Provider[]; providerOrder?: ProviderOrder; subscriptions?: SubscriptionsConfig } & RefreshIntervals>("providers", { signal: controller.signal })
+      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage, providerOrder, subscriptions }) => {
         setOrder(providerOrder ?? defaultProviderOrder);
         setProviders(providers);
         setIntervals({ refreshDefaults, refreshOverrides, dashboardLanguage });
+        if (subscriptions) setSubscriptions(subscriptions);
       })
       .catch((error: unknown) => { if (!controller.signal.aborted) setError(message(error)); });
     return () => controller.abort();
@@ -113,6 +116,7 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
         <ProviderRows rows={cards} sync={order.sync} pending={pending}
           move={(ids) => void saveOrder({ sync: false, ids })} toggle={(id, enabled) => void toggle(id, enabled)} />
       )}
+      {cards && subscriptions && <SubscriptionsSection initial={subscriptions} providers={cards} />}
     </>
   );
 }
