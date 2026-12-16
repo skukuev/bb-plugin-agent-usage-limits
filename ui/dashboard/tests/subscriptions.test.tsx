@@ -278,7 +278,7 @@ test("блок Subscriptions в настройках отображает пар
   assert.equal(clearCodex.hasAttribute("disabled"), true);
 });
 
-test("поповер календаря показывает radio Monthly/Yearly, сохраняет сразу по клику по дню и меняет период без пересчёта даты", async (t) => {
+test("поповер календаря выбирает One-time по умолчанию, сохраняет сразу по клику по дню и меняет период без пересчёта даты", async (t) => {
   const saved: Array<Record<string, unknown>> = [];
   const providers: Provider[] = [
     { id: "kimi", name: "Kimi Code", enabled: true },
@@ -302,14 +302,13 @@ test("поповер календаря показывает radio Monthly/Yearl
       (init) => {
         const body = JSON.parse(String(init?.body));
         saved.push(body);
-        // Сервер сдвинул прошедшую дату на +1 месяц
-        return Response.json({ subscription: { cycle: body.cycle, activeUntil: "2027-01-10" } });
+        return Response.json({ subscription: { cycle: body.cycle, activeUntil: body.date } });
       },
       (init) => {
         const body = JSON.parse(String(init?.body));
         saved.push(body);
         // Смена периода без пересчёта даты
-        return Response.json({ subscription: { cycle: body.cycle, activeUntil: "2027-01-10" } });
+        return Response.json({ subscription: { cycle: body.cycle, activeUntil: saved[0].date } });
       },
     ],
   });
@@ -323,9 +322,12 @@ test("поповер календаря показывает radio Monthly/Yearl
   fireEvent.click(dateButton);
 
   const dialog = await view.findByRole("dialog", { name: /Subscription date for Kimi Code · kimi@example\.test/ });
+  const once = within(dialog).getByRole("radio", { name: "One-time" }) as HTMLInputElement;
   const monthly = within(dialog).getByRole("radio", { name: "Monthly" }) as HTMLInputElement;
   const yearly = within(dialog).getByRole("radio", { name: "Yearly" }) as HTMLInputElement;
-  assert.equal(monthly.checked, true);
+  assert.deepEqual(within(dialog).getAllByRole("radio"), [once, monthly, yearly]);
+  assert.equal(once.checked, true);
+  assert.equal(monthly.checked, false);
   assert.equal(yearly.checked, false);
 
   // Переключение на Yearly до выбора даты не отправляет запрос, а меняет выбранный период для следующего клика по календарю
@@ -334,9 +336,8 @@ test("поповер календаря показывает radio Monthly/Yearl
   assert.equal(monthly.checked, false);
   assert.equal(saved.length, 0);
 
-  // Возвращаем Monthly и кликаем 10-е число текущего отображаемого месяца → мгновенное сохранение и закрытие поповера
-  fireEvent.click(monthly);
-  assert.equal(monthly.checked, true);
+  fireEvent.click(once);
+  assert.equal(once.checked, true);
   const day10 = within(dialog).getByRole("button", { name: /10$/ });
   fireEvent.click(day10);
 
@@ -344,18 +345,19 @@ test("поповер календаря показывает radio Monthly/Yearl
   assert.equal(saved[0].providerId, "kimi");
   assert.equal(saved[0].accountId, "acc-kimi");
   assert.equal(saved[0].email, "kimi@example.test");
-  assert.equal(saved[0].cycle, "monthly");
+  assert.equal(saved[0].cycle, "one-time");
   assert.match(String(saved[0].date), /^\d{4}-\d{2}-10$/);
 
-  // Поповер закрылся, на кнопке отображается дата, возвращённая сервером (после сдвига)
+  // Поповер закрылся, на кнопке отображается дата, возвращённая сервером
   await waitFor(() => assert.equal(view.queryByRole("dialog"), null));
-  const expectedShifted = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(2027, 0, 10));
-  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+  const [year, month, day] = String(saved[0].date).split("-").map(Number);
+  const expectedDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(year, month - 1, day));
+  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedDate) }));
 
-  // Повторно открываем поповер и переключаем Monthly → Yearly: сохраняется сразу без пересчёта даты
-  fireEvent.click(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+  // Повторно открываем поповер и переключаем One-time → Yearly: сохраняется сразу без пересчёта даты
+  fireEvent.click(within(section).getByRole("button", { name: new RegExp(expectedDate) }));
   const reopened = await view.findByRole("dialog");
-  assert.ok(within(reopened).getByText("January 2027"));
+  assert.ok(within(reopened).getByRole("radio", { name: "One-time", checked: true }));
   const yearlyAgain = within(reopened).getByRole("radio", { name: "Yearly" }) as HTMLInputElement;
   fireEvent.click(yearlyAgain);
 
@@ -369,7 +371,7 @@ test("поповер календаря показывает radio Monthly/Yearl
   });
   assert.equal(yearlyAgain.checked, true);
   // Дата на кнопке не изменилась
-  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedShifted) }));
+  assert.ok(within(section).getByRole("button", { name: new RegExp(expectedDate) }));
 });
 
 test("поповер календаря открывается сверху, когда снизу не хватает места, и снизу при достаточном месте", async (t) => {

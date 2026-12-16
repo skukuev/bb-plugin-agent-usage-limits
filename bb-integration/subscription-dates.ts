@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const billingCycleSchema = z.enum(["monthly", "yearly"]);
+export const billingCycleSchema = z.enum(["one-time", "monthly", "yearly"]);
 export type BillingCycle = z.output<typeof billingCycleSchema>;
 
 const calendarDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -43,7 +43,7 @@ export function localCalendarDate(now: Date): string {
   return formatCalendarDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-export function addBillingCycle(date: string, cycle: BillingCycle, anchorDay: number): string {
+function addBillingCycle(date: string, cycle: Exclude<BillingCycle, "one-time">, anchorDay: number): string {
   const parsed = parseCalendarDate(date);
   if (!parsed) throw new Error(`Invalid calendar date: ${date}`);
   const totalMonths = parsed.year * 12 + (parsed.month - 1) + (cycle === "yearly" ? 12 : 1);
@@ -59,6 +59,7 @@ export function advanceUntilAtLeast(
   cycle: BillingCycle,
   anchorDay: number,
 ): string {
+  if (cycle === "one-time") return date;
   let current = date;
   while (current < today) {
     current = addBillingCycle(current, cycle, anchorDay);

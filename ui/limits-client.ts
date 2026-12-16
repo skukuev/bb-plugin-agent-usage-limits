@@ -1,3 +1,5 @@
+import type { BillingCycle } from "../bb-integration/subscription-dates";
+
 export type LimitWindow = {
   durationMins?: number;
   label?: string;
@@ -20,7 +22,7 @@ export type Machine = {
   confirmedAt?: string;
 };
 
-export type BillingCycle = "monthly" | "yearly";
+export type { BillingCycle };
 
 export type AccountSubscription = {
   cycle: BillingCycle;

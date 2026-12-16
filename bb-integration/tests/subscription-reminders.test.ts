@@ -267,6 +267,32 @@ test("сдвигает дату из прошлого, сохраняет яко
   }
 });
 
+test("сохраняет разовую дату до и после истечения и напоминает только до истечения", async (t) => {
+  const api = setup({ now: new Date(2026, 11, 17, 10) });
+  t.after(() => api.dispose());
+  const codex = await api.refresh("codex");
+  const account = { providerId: "codex", accountId: codex.accounts[0].accountId, email: "user@example.test" };
+  const entry = { ...account, cycle: "one-time", date: "2026-12-19" };
+  const saved = await api.saveSubscription(entry);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await saved.json(), { subscription: { cycle: "one-time", activeUntil: entry.date } });
+
+  api.setNow(new Date(2026, 11, 17, 20, 1));
+  assert.equal((await api.saveReminderSettings({})).status, 200);
+  assert.equal(api.notifications.length, 1);
+
+  api.setNow(new Date(2027, 0, 16, 20, 1));
+  assert.equal((await api.saveReminderSettings({})).status, 200);
+  assert.equal(api.notifications.length, 1);
+  const loaded = await api.providers();
+  assert.equal(loaded.subscriptions.accounts.find((row) => row.accountId === account.accountId)?.activeUntil, entry.date);
+
+  const past = await api.saveSubscription({ ...entry, date: "2026-12-18" });
+  assert.deepEqual(await past.json(), { subscription: { cycle: "one-time", activeUntil: "2026-12-18" } });
+  const recurring = await api.saveSubscription({ ...account, cycle: "monthly" });
+  assert.deepEqual(await recurring.json(), { subscription: { cycle: "monthly", activeUntil: "2027-01-18" } });
+});
+
 test("объединяет несколько подписок в одно английское пуш-уведомление в заданное время и не дублирует после доставки", async () => {
   const api = setup({ now: new Date(2026, 11, 17, 10, 0, 0) }); // 2026-12-17 10:00
   try {

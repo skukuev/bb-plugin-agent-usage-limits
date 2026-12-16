@@ -115,7 +115,7 @@ export function subscriptionStore(
     const today = localCalendarDate(now());
     let changed = raw !== undefined && raw?.reminderSettingsVersion !== 1;
     for (const [key, entry] of Object.entries(state.entries)) {
-      if (entry.activeUntil < today) {
+      if (entry.cycle !== "one-time" && entry.activeUntil < today) {
         state.entries[key] = {
           ...entry,
           activeUntil: advanceUntilAtLeast(entry.activeUntil, today, entry.cycle, entry.anchorDay),
@@ -262,7 +262,12 @@ export function subscriptionStore(
       } else {
         const existing = state.entries[key];
         if (!existing) return null;
-        state.entries[key] = { ...existing, email: input.email ?? existing.email, cycle: input.cycle };
+        state.entries[key] = {
+          ...existing,
+          email: input.email ?? existing.email,
+          cycle: input.cycle,
+          activeUntil: advanceUntilAtLeast(existing.activeUntil, localCalendarDate(now()), input.cycle, existing.anchorDay),
+        };
       }
       await bb.storage.kv.set(STORAGE_KEY, state);
       const saved = state.entries[key];

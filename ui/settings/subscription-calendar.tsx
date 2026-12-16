@@ -3,6 +3,11 @@ import { createPortal } from "react-dom";
 import type { BillingCycle } from "../limits-client";
 
 const monthFormatter = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+const cycleOptions = [
+  ["one-time", "One-time"],
+  ["monthly", "Monthly"],
+  ["yearly", "Yearly"],
+] as const satisfies readonly (readonly [BillingCycle, string])[];
 const weekdays = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const GAP = 4;
 const PADDING = 8;
@@ -125,13 +130,13 @@ export function SubscriptionCalendar({
     <div ref={containerRef} role="dialog" aria-label={label} data-side={placement.side}
       style={placement.style}
       className="z-50 w-64 rounded-md border border-border bg-popover p-2.5 text-popover-foreground shadow-md">
-      <div role="radiogroup" aria-label="Billing cycle" className="mb-2.5 flex items-center gap-4 text-xs font-medium">
-        {(["monthly", "yearly"] as const).map((option) => (
-          <label key={option} className="inline-flex cursor-pointer items-center gap-1.5">
+      <div role="radiogroup" aria-label="Billing cycle" className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+        {cycleOptions.map(([option, name]) => (
+          <label key={option} className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap">
             <input type="radio" name={radioName} value={option} className="accent-foreground"
               checked={cycle === option} disabled={disabled}
               onChange={() => onCycleChange(option)} />
-            <span>{option === "monthly" ? "Monthly" : "Yearly"}</span>
+            <span>{name}</span>
           </label>
         ))}
       </div>

@@ -93,6 +93,12 @@ export function SubscriptionsSection({ initial, providers }: {
         body: JSON.stringify(body),
       });
       updateAccount(providerId, accountId, subscription);
+      setDraftCycles((current) => {
+        if (!(key in current)) return current;
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
       if (closeAfter) setOpenKey(undefined);
     } catch (err) {
       setError(message(err));
@@ -161,7 +167,7 @@ export function SubscriptionsSection({ initial, providers }: {
           {sortedAccounts.map((row) => {
             const key = `${row.providerId}:${row.accountId}`;
             const meta = providerMeta.get(row.providerId);
-            const cycle = row.cycle ?? draftCycles[key] ?? "monthly";
+            const cycle = row.cycle ?? draftCycles[key] ?? "one-time";
             return (
               <SubscriptionRow
                 key={key}
@@ -173,11 +179,12 @@ export function SubscriptionsSection({ initial, providers }: {
                 isBusy={busyKey === key}
                 onToggleOpen={() => setOpenKey(openKey === key ? undefined : key)}
                 onCycleChange={(next) => {
-                  setDraftCycles((current) => ({ ...current, [key]: next }));
                   if (row.activeUntil) {
                     void postSubscription(key, row.providerId, row.accountId, {
                       providerId: row.providerId, accountId: row.accountId, email: row.email, cycle: next,
                     });
+                  } else {
+                    setDraftCycles((current) => ({ ...current, [key]: next }));
                   }
                 }}
                 onSelectDate={(date) => void postSubscription(key, row.providerId, row.accountId, {
