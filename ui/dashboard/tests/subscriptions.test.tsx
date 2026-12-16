@@ -85,15 +85,15 @@ function providersResponse(
   });
 }
 
-test("карточка показывает срок подписки в заголовке во всех локалях при наличии даты", async (t) => {
+test("карточка показывает срок подписки после тарифа во всех локалях при наличии даты", async (t) => {
   const cases = [
-    ["ru", "до {date}", "Обновлено"],
-    ["en", "until {date}", "Updated"],
-    ["zh-Hans", "至 {date}", "更新时间"],
-    ["ja", "{date}まで", "最終更新"],
-    ["es", "hasta {date}", "Última actualización"],
-    ["fr", "jusqu’au {date}", "Dernière actualisation"],
-    ["de", "bis {date}", "Zuletzt aktualisiert"],
+    ["ru", "Тариф", "Срок", "Обновлено"],
+    ["en", "Plan", "Expires", "Updated"],
+    ["zh-Hans", "订阅方案", "到期日期", "更新时间"],
+    ["ja", "プラン", "有効期限", "最終更新"],
+    ["es", "Plan", "Vencimiento", "Última actualización"],
+    ["fr", "Abonnement", "Expiration", "Dernière actualisation"],
+    ["de", "Tarif", "Gültig bis", "Zuletzt aktualisiert"],
   ] as const;
 
   const codex: Provider = {
@@ -121,21 +121,23 @@ test("карточка показывает срок подписки в заг�
     "GET providers": cases.map(([lang]) => providersResponse([codex], lang)),
   });
 
-  for (const [lang, until, updatedLabel] of cases) {
+  for (const [lang, planLabel, expiryLabel, updatedLabel] of cases) {
     const view = render(<Dashboard directory={[]} openSettings={() => {}} />);
     const withDateCard = (await view.findByText("with-date@example.test")).closest("article")!;
     const withoutDateCard = view.getByText("without-date@example.test").closest("article")!;
 
     const formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
     const subscriptionDate = new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(2026, 11, 20));
-    const suffix = until.replace("{date}", subscriptionDate);
-    const heading = within(withDateCard).getByRole("heading", { name: `Codex ${suffix}` });
-    assert.equal(within(heading).getByRole("link").textContent, "Codex");
-    assert.ok(within(heading).getByText(suffix).classList.contains("text-center"));
+    const expiry = within(withDateCard).getByText(expiryLabel);
+    assert.equal(expiry.tagName, "DT");
+    assert.equal(expiry.previousElementSibling?.previousElementSibling?.textContent, planLabel);
+    assert.equal(expiry.nextElementSibling?.textContent, subscriptionDate);
+    assert.ok(expiry.nextElementSibling?.classList.contains("mb-1.5"));
+    assert.equal(within(withDateCard).getByRole("heading", { name: "Codex" }).textContent, "Codex");
     assert.equal(within(withDateCard).getByText(updatedLabel).nextElementSibling?.textContent,
       formatter.format(new Date("2026-12-16T10:00:00Z")));
 
-    assert.equal(within(withoutDateCard).getByRole("heading").textContent, "Codex");
+    assert.equal(within(withoutDateCard).queryByText(expiryLabel), null);
     view.unmount();
   }
 });

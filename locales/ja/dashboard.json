@@ -40,7 +40,7 @@
     "refresh": "更新",
     "email": "メールアドレス",
     "plan": "プラン",
-    "subscriptionUntil": "{date}まで",
+    "subscriptionExpiry": "有効期限",
     "updated": "最終更新",
     "noWindows": "利用可能な使用枠の期間がありません。"
   },

@@ -40,7 +40,7 @@
     "refresh": "Aktualisieren",
     "email": "E-Mail-Adresse",
     "plan": "Tarif",
-    "subscriptionUntil": "bis {date}",
+    "subscriptionExpiry": "Gültig bis",
     "updated": "Zuletzt aktualisiert",
     "noWindows": "Keine Kontingentzeiträume verfügbar."
   },

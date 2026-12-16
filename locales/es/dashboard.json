@@ -40,7 +40,7 @@
     "refresh": "Actualizar",
     "email": "Correo electrónico",
     "plan": "Plan",
-    "subscriptionUntil": "hasta {date}",
+    "subscriptionExpiry": "Vencimiento",
     "updated": "Última actualización",
     "noWindows": "No hay períodos de cuota disponibles."
   },

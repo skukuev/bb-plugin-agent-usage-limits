@@ -40,7 +40,7 @@
     "refresh": "刷新",
     "email": "电子邮件",
     "plan": "订阅方案",
-    "subscriptionUntil": "至 {date}",
+    "subscriptionExpiry": "到期日期",
     "updated": "更新时间",
     "noWindows": "没有可用的限额周期。"
   },

@@ -211,15 +211,11 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
   }
   const errors = provider.machineIssues?.filter(({ status }) => isMachineIssueError(status)) ?? [];
   const activeUntil = provider.subscription?.activeUntil;
-  const subscriptionSuffix = activeUntil
-    ? t("subscriptionUntil").replace("{date}", () => calendarDate(activeUntil, t, formats))
-    : undefined;
   const showAccount = provider.updatedAt || (machines && provider.account?.email);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-3 text-card-foreground" aria-busy={pending}>
       <div className="flex items-center gap-2">
-        <h2 className="flex min-w-0 flex-1 items-center gap-2 font-semibold"
-          aria-label={subscriptionSuffix ? `${provider.name} ${subscriptionSuffix}` : undefined}>
+        <h2 className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
           <ProviderIcon providerKind="agent" provider={icon} className="size-5 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">
             {url ? (
@@ -228,7 +224,6 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
               </a>
             ) : provider.name}
           </span>
-          {subscriptionSuffix && <span className="min-w-0 flex-1 break-words text-center text-sm font-normal">{subscriptionSuffix}</span>}
         </h2>
         {pending ? (
           <span role="status" className="inline-flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
@@ -252,6 +247,12 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
             <>
               <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
               <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
+              {activeUntil && (
+                <>
+                  <dt className="mb-1.5 text-muted-foreground">{t("subscriptionExpiry")}</dt>
+                  <dd className="mb-1.5">{calendarDate(activeUntil, t, formats)}</dd>
+                </>
+              )}
             </>
           )}
           {machineRows.size > 0 && (

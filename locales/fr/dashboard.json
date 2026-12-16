@@ -40,7 +40,7 @@
     "refresh": "Actualiser",
     "email": "Adresse e-mail",
     "plan": "Abonnement",
-    "subscriptionUntil": "jusqu’au {date}",
+    "subscriptionExpiry": "Expiration",
     "updated": "Dernière actualisation",
     "noWindows": "Aucune période de quota disponible."
   },
