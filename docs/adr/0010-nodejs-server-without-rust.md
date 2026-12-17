@@ -4,12 +4,12 @@
 
 При этом отдельный Rust-бинарник мешает распространению плагина на широкую аудиторию: требует локальной установки Rust и Cargo, не поддерживает Windows из-за жёсткого пути без `.exe`, держит фоновый процесс (`bb.background.service("dashboard")`) с loopback HTTP-портом и усложняет CI.
 
-В релизе **3.0.0 (MAJOR)** переносим управление настройками в серверный модуль Node.js (`bb-integration/`) поверх `bb.storage.kv` и полностью отказываемся от Rust-сервера.
+В релизе **3.0.0 (MAJOR)** переносим управление настройками в серверный модуль Node.js (`src/server/`) поверх `bb.storage.kv` и полностью отказываемся от Rust-сервера.
 
 ## Хранение и одноразовая миграция настроек
 
 - Настройки плагина (`enabled` провайдеров, `refreshPolicy`, `dashboardLanguage`, `providerOrder`) хранятся в `bb.storage.kv` — в том же хранилище BB, где уже находятся мультиаккаунтные снимки, ключи сброса Codex и напоминания о подписках.
-- Изменения настроек сериализуются очередью промисов в серверном модуле (аналогично `bb-integration/subscriptions.ts`). Входные данные валидируются через `zod` и общий реестр языков `locales/registry.json`.
+- Изменения настроек сериализуются очередью промисов в серверном модуле (аналогично `src/server/subscriptions/store.ts`). Входные данные валидируются через `zod` и общий реестр языков `locales/registry.json`.
 - При первом чтении или записи, если ключа настроек в `bb.storage.kv` ещё нет, выполняется одноразовая миграция из `provider-settings.json` в каталоге плагина:
   - валидные поля переносятся в `bb.storage.kv`, отсутствующие или некорректные значения заменяются значениями по умолчанию;
   - после успешного сохранения в `bb.storage.kv` исходный файл `provider-settings.json` удаляется в режиме best-effort (ошибка удаления, например при каталоге только для чтения, не срывает миграцию и работу плагина);
@@ -26,8 +26,8 @@
 
 ## Удаление Rust, тесты, CI и документация
 
-- Каталог `limits-server/` удаляется за один переход. Подставные CLI `fake-codex.cjs` и `fake-kimi.cjs` переносятся в `bb-integration/tests/fixtures/`.
-- Проверки валидации, сохранения и дефолтов настроек из `limits-server/tests/dashboard.rs`, а также тесты одноразовой миграции и удаления `provider-settings.json`, переносятся в `bb-integration/tests/`.
+- Каталог `limits-server/` удаляется за один переход. Подставные CLI `fake-codex.cjs` и `fake-kimi.cjs` переносятся в `tests/fixtures/`.
+- Проверки валидации, сохранения и дефолтов настроек из `limits-server/tests/dashboard.rs`, а также тесты одноразовой миграции и удаления `provider-settings.json`, переносятся в `tests/server/`.
 - Из `.github/workflows/ci.yml`, скриптов покрытия `.github/coverage-*.mjs` и `README.md` удаляются установка Rust, `cargo test`, `cargo build`, `cargo llvm-cov` и бейдж покрытия `rust.svg`.
 - В том же изменении, что и реализация, обновляются `README.md`, `AGENTS.md` и упоминания Rust-сервера в [ADR 0001](0001-provider-limits-dashboard.md), [ADR 0007](0007-dashboard-localization.md) и [ADR 0008](0008-provider-accounts-across-machines.md).
 

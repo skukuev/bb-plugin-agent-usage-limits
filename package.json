@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage-limits",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
@@ -12,9 +12,9 @@
     "branding": {
       "icon": "ChartColumn"
     },
-    "server": "./bb-integration/server.ts",
-    "app": "./ui/index.tsx",
-    "host": "./bb-integration/provider-host.ts"
+    "server": "./src/server/index.ts",
+    "app": "./src/ui/index.tsx",
+    "host": "./src/host/index.ts"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
@@ -38,7 +38,7 @@
     "zod": "^4.6.7"
   },
   "scripts": {
-    "test": "tsx --test ui/dashboard/tests/*.test.tsx bb-integration/tests/*.test.ts",
-    "test:coverage": "c8 --all --include \"ui/**/*.{ts,tsx}\" --include \"bb-integration/**/*.ts\" --exclude \"**/tests/**\" --reporter=text --reporter=json-summary --reporter=html --report-dir=coverage/typescript npm test"
+    "test": "tsx --test tests/ui/*.test.tsx tests/server/*.test.ts tests/host/*.test.ts",
+    "test:coverage": "c8 --all --include \"src/**/*.{ts,tsx}\" --reporter=text --reporter=json-summary --reporter=html --report-dir=coverage/typescript npm test"
   }
 }

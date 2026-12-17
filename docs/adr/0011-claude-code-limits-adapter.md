@@ -1,6 +1,6 @@
 # Адаптер лимитов Claude Code через единый адаптер BB SDK
 
-Поддержка подписки Claude Code (Pro, Max, Ultra, Team) добавляется без отдельного локального парсера OAuth-токенов и без кода в обработчике машин (`bb-integration/provider-host.ts`). Адаптер строится на базе **общего единого серверного адаптера BB SDK `usageLimits`**, который использует встроенные методы BB (`bb.sdk.system.providerStates` и `bb.sdk.system.usageLimits`) и переиспользуется для других провайдеров BB SDK (в частности, [OpenCode Go](0012-opencode-go-limits-adapter.md)).
+Поддержка подписки Claude Code (Pro, Max, Ultra, Team) добавляется без отдельного локального парсера OAuth-токенов и без кода в обработчике машин (`src/host/`). Адаптер строится на базе **общего единого серверного адаптера BB SDK `usageLimits`**, который использует встроенные методы BB (`bb.sdk.system.providerStates` и `bb.sdk.system.usageLimits`) и переиспользуется для других провайдеров BB SDK (в частности, [OpenCode Go](0012-opencode-go-limits-adapter.md)).
 
 Адаптер реализуется после отказа от Rust-сервера ([ADR 0010](0010-nodejs-server-without-rust.md)) на чистом Node.js отдельным **MINOR-релизом `3.1.0`**.
 
