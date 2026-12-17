@@ -62,21 +62,21 @@ function SortableProviderRow({ row: { provider, icon, name }, sync, pending, tog
         <ProviderIcon providerKind="agent" provider={icon} className="size-4 shrink-0" aria-hidden />
       </span>
       <label className={`flex min-w-0 flex-1 items-center justify-between gap-2 ${inactive ? "cursor-default" : "cursor-pointer"}`}>
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className={`min-w-0 break-words font-medium ${inactive ? "text-muted-foreground" : ""}`}>{name}</span>
+        <span className={`min-w-0 break-words font-medium ${inactive ? "text-muted-foreground" : ""}`}>{name}</span>
+        <span className="flex shrink-0 items-center gap-2">
           {inactive && (
-            <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+            <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
               No subs
             </span>
           )}
-        </span>
-        <span className="relative inline-flex shrink-0">
-          <input type="checkbox" role="switch" className="peer sr-only"
-            checked={inactive ? false : provider.enabled}
-            disabled={pending || inactive}
-            onChange={(event) => toggle(provider.id, event.currentTarget.checked)} />
-          <span aria-hidden="true" className="flex h-4 w-7 items-center rounded-full border border-input bg-muted shadow-xs transition-colors peer-checked:border-transparent peer-checked:bg-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-50 peer-checked:[&>span]:translate-x-3 peer-checked:[&>span]:bg-background">
-            <span className="size-3 rounded-full bg-foreground transition-transform" />
+          <span className="relative inline-flex shrink-0">
+            <input type="checkbox" role="switch" className="peer sr-only"
+              checked={inactive ? false : provider.enabled}
+              disabled={pending || inactive}
+              onChange={(event) => toggle(provider.id, event.currentTarget.checked)} />
+            <span aria-hidden="true" className="flex h-4 w-7 items-center rounded-full border border-input bg-muted shadow-xs transition-colors peer-checked:border-transparent peer-checked:bg-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-50 peer-checked:[&>span]:translate-x-3 peer-checked:[&>span]:bg-background">
+              <span className="size-3 rounded-full bg-foreground transition-transform" />
+            </span>
           </span>
         </span>
       </label>

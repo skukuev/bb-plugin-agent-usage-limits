@@ -315,10 +315,11 @@ test("настройки показывают провайдер без подп
   setup(t, { "GET providers": [reply] });
   const { ProviderSettings } = await import("../../settings/provider-settings");
   const view = render(<ProviderSettings directory={[]} />);
-  assert.ok(await view.findByText("No subs"));
+  const badge = await view.findByText("No subs");
   const claudeSwitch = view.getByRole("switch", { name: /Claude Code/ }) as HTMLInputElement;
   assert.equal(claudeSwitch.disabled, true);
   assert.equal(claudeSwitch.checked, false);
+  assert.equal(badge.parentElement, claudeSwitch.closest("span")?.parentElement);
   const reorderBtn = view.getByRole("button", { name: "Reorder Claude Code" }) as HTMLButtonElement;
   assert.equal(reorderBtn.disabled, true);
   const row = claudeSwitch.closest("li");
