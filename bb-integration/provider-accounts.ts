@@ -32,7 +32,6 @@ type State = {
 
 type Host = Awaited<ReturnType<BbPluginApi["sdk"]["hosts"]["list"]>>[number];
 type Options = {
-  serverHostId?: string | null;
   policy: RefreshPolicy;
   mode?: string;
   target?: string;
@@ -71,16 +70,6 @@ function accountCards(state: State, machines: Host[], offlineHosts: ReadonlySet<
     .sort((a, b) => a.account.email.localeCompare(b.account.email));
 }
 
-function legacyState(provider: Provider, serverHostId?: string | null): State {
-  const state: State = { snapshots: {}, connections: {} };
-  const email = provider.account?.email?.trim();
-  if (email) {
-    state.snapshots[accountId(email)] = { plan: provider.account?.plan, region: provider.account?.region, updatedAt: provider.updatedAt, limits: provider.limits, resets: provider.resets };
-    if (serverHostId) state.connections[serverHostId] = { email, verified: false };
-  }
-  return state;
-}
-
 export function providerAccounts(
   bb: BbPluginApi,
   client: ProviderHostClient,
@@ -103,8 +92,8 @@ export function providerAccounts(
     failedAt = undefined;
   }
 
-  async function load(provider: Provider, options: Options) {
-    const state = await bb.storage.kv.get<State>(storageKey) ?? legacyState(provider, options.serverHostId);
+  async function load(options: Options) {
+    const state = await bb.storage.kv.get<State>(storageKey) ?? { snapshots: {}, connections: {} };
     const machines = (await (options.listHosts ? options.listHosts() : bb.sdk.hosts.list())).filter((host) => host.type === "persistent");
     for (const host of machines) {
       if (state.issues?.[host.id] === "cli-missing") delete state.connections[host.id];
@@ -139,12 +128,12 @@ export function providerAccounts(
 
   async function current(provider: Provider, options: Options) {
     if (!provider.enabled) return provider;
-    const { state, machines } = await load(provider, options);
+    const { state, machines } = await load(options);
     return result(provider, state, machines, options.policy);
   }
 
   async function poll(provider: Provider, options: Options, requested: number) {
-    const { state, machines } = await load(provider, options);
+    const { state, machines } = await load(options);
     const before = result(provider, state, machines, options.policy);
     if (requested !== generation || (options.mode === "retry" && failedAt === undefined) ||
       ((options.mode === "automatic" || options.mode === "retry") && !before.automaticRefreshDue)) return before;
@@ -243,8 +232,8 @@ export function providerAccounts(
     return job;
   }
 
-  async function lastQuotaSource(provider: Provider, options: Options) {
-    const { state, machines } = await load(provider, options);
+  async function lastQuotaSource(options: Options) {
+    const { state, machines } = await load(options);
     const cards = accountCards(state, machines, offlineHosts).filter((card) =>
       card.machines.some((machine) => machine.status === "active"));
     const card = options.target ? cards.find((entry) => entry.accountId === options.target)

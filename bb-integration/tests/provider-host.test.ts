@@ -7,7 +7,7 @@ import { kimi } from "../kimi-host";
 function fixture(t: TestContext, provider: "codex" | "kimi") {
   const key = `PROVIDER_LIMITS_${provider.toUpperCase()}_CLI`;
   const previous = process.env[key];
-  process.env[key] = fileURLToPath(new URL(`../../limits-server/tests/fixtures/fake-${provider}.cjs`, import.meta.url));
+  process.env[key] = fileURLToPath(new URL(`./fixtures/fake-${provider}.cjs`, import.meta.url));
   t.after(() => {
     if (previous === undefined) delete process.env[key];
     else process.env[key] = previous;

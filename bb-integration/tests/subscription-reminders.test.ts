@@ -31,13 +31,14 @@ function setup({
   const scheduled: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
   const notifications: SentNotification[] = [];
   const app = new Hono();
-  const storage = new Map<string, unknown>();
+  const storage = new Map<string, unknown>([
+    ["provider-settings", { providers: Object.fromEntries(providerConfigs.map((p) => [p.id, p.enabled])) }],
+  ]);
   const disposers: Array<() => void> = [];
 
   const bb = {
     http: {
       route: (method: string, path: string, handler: PluginHttpHandler) => app.on(method, path, handler),
-      experimental_caller: () => ({ kind: "owner", serverHostId: "server" }),
     },
     sdk: {
       hosts: { list: async () => machines, get: async () => machines[0] },
@@ -76,13 +77,8 @@ function setup({
     onDispose: (fn: () => void) => { disposers.push(fn); },
   } as unknown as BbPluginApi;
 
-  registerUsageLimits(
-    bb,
-    async () => Response.json({
-      providers: providerConfigs.map((p) => ({ ...p })),
-      refreshPolicy: { freshnessSeconds: 120, retrySeconds: 0 },
-    }),
-    {
+  registerUsageLimits(bb, {
+    subscriptions: {
       now: () => new Date(currentTime.getTime()),
       schedule: (fn, ms) => {
         const entry = { fn, ms, cancelled: false };
@@ -90,7 +86,7 @@ function setup({
         return () => { entry.cancelled = true; };
       },
     },
-  );
+  });
 
   return {
     app,
@@ -405,17 +401,13 @@ test("догоняет пропущенное время после сна, не
       onDispose: (fn: () => void) => { disposers.push(fn); },
     } as unknown as BbPluginApi;
 
-    registerUsageLimits(
-      bb,
-      async () => Response.json({
-        providers: providerConfigs.map((p) => ({ ...p })),
-        refreshPolicy: { freshnessSeconds: 120, retrySeconds: 0 },
-      }),
-      {
+    sharedKv.set("provider-settings", { providers: Object.fromEntries(providerConfigs.map((p) => [p.id, p.enabled])) });
+    registerUsageLimits(bb, {
+      subscriptions: {
         now: () => new Date(now.getTime()),
         schedule: () => () => {},
       },
-    );
+    });
 
     return {
       app,

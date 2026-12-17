@@ -20,22 +20,9 @@ jobs:
         with:
           node-version: '22.22.1'
           cache: npm
-      - name: Set up Rust
-        run: |
-          rustup toolchain install 1.100.1 --profile minimal --component llvm-tools-preview
-          rustup override set 1.100.1
-      - uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
-        with:
-          tool: cargo-llvm-cov@0.9.4
       - run: npm ci --include=dev
       - run: npm run test:coverage
       - run: npm exec -- tsc --noEmit
-      - run: cargo test --locked --manifest-path limits-server/Cargo.toml
-      - name: Measure Rust coverage
-        run: |
-          cargo llvm-cov --locked --manifest-path limits-server/Cargo.toml \
-            --json --summary-only --output-path coverage/rust.json
-      - run: cargo build --locked --release --manifest-path limits-server/Cargo.toml
       - name: Build BB plugin
         run: npm exec --yes --package=bb-app@0.52.0 -- bb plugin build .
       - name: Write coverage summary
@@ -81,8 +68,11 @@ jobs:
             git switch --orphan "$badge_branch"
           fi
 
-          cp coverage/badges/{typescript,rust}.svg .
-          git add typescript.svg rust.svg
+          cp coverage/badges/typescript.svg .
+          git add typescript.svg
+          if [ -f rust.svg ]; then
+            git rm rust.svg
+          fi
           if git diff --cached --quiet; then
             exit 0
           fi

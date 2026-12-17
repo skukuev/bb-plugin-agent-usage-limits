@@ -15,7 +15,6 @@ function setup(t: TestContext, {
   machines = [machine("server"), machine("laptop"), machine("desktop"), machine("sandbox", "connected", "ephemeral")],
   emails = { server: "account@example.test", laptop: "Account@example.test", desktop: "other@example.test" } as Record<string, string>,
   quotas = { server: 20, laptop: 88, desktop: 70 } as Record<string, number>,
-  legacy = {},
   policy = { freshnessSeconds: 120, retrySeconds: 0 },
   providerIds = ["agy"],
   profiles = {} as Record<string, "cli-missing" | "profile-unavailable">,
@@ -23,11 +22,15 @@ function setup(t: TestContext, {
 } = {}) {
   const calls: string[] = [];
   const app = new Hono();
-  const storage = new Map<string, unknown>();
+  const storage = new Map<string, unknown>([
+    ["provider-settings", {
+      providers: Object.fromEntries(["codex", "kimi", "agy"].map((id) => [id, providerIds.includes(id)])),
+      refreshPolicy: policy,
+    }],
+  ]);
   const bb = {
     http: {
       route: (method: string, path: string, handler: PluginHttpHandler) => app.on(method, path, handler),
-      experimental_caller: () => ({ kind: "owner", serverHostId: "server" }),
     },
     sdk: { hosts: { list: async () => machines, get: async () => machines[0] } },
     storage: { kv: {
@@ -46,10 +49,8 @@ function setup(t: TestContext, {
     } }) },
     onDispose: () => {},
   } as unknown as BbPluginApi;
-  registerUsageLimits(bb, async () => Response.json({
-    providers: providerIds.map((id) => ({ id, name: id, enabled: true, ...legacy })),
-    refreshPolicy: policy,
-  }));
+  registerUsageLimits(bb);
+  const firstProvider = providerIds[0];
   return {
     calls, machines, emails, quotas,
     reset(accountId: string, key: string) {
@@ -59,12 +60,13 @@ function setup(t: TestContext, {
         body: JSON.stringify({ accountId }),
       });
     },
-    async list() {
+    async list(provider = firstProvider) {
       const response = await app.request("/api/providers");
       assert.equal(response.status, 200);
-      return (await response.json()).providers[0] as Antigravity;
+      const list = (await response.json()).providers as Antigravity[];
+      return list.find((entry) => entry.id === provider)!;
     },
-    async refresh(query = "", provider = "agy") {
+    async refresh(query = "", provider = firstProvider) {
       const response = await app.request("/api/limits/" + provider + query);
       assert.equal(response.status, 200);
       return response.json() as Promise<Antigravity>;
@@ -133,17 +135,11 @@ test("скрывает офлайн-аккаунт и переносит маш�
   assert.deepEqual(both.accounts.map((account) => account.account.email), ["account@example.test", "new@example.test"]);
 });
 
-test("показывает старый снимок как неподтверждённый и учитывает свежесть после первого опроса", async (t) => {
-  const prior = {
-    account: { email: "account@example.test" },
-    updatedAt: "2026-01-03T11:00:00Z",
-    limits: [{ name: "Models", windows: [{ remainingCount: 45 }] }],
-  };
-  const api = setup(t, { machines: [machine("server")], legacy: prior });
-  const first = await api.list();
-  assert.equal(first.accounts[0].updatedAt, prior.updatedAt);
-  assert.equal(first.accounts[0].machines[0].status, "unverified");
-  assert.equal(first.automaticRefreshDue, true);
+test("учитывает свежесть снимка после первого автоматического опроса", async (t) => {
+  const api = setup(t, { machines: [machine("server")] });
+  const initial = await api.list();
+  assert.deepEqual(initial.accounts, []);
+  assert.equal(initial.automaticRefreshDue, true);
 
   const refreshed = await api.refresh("?mode=automatic");
   assert.equal(refreshed.accounts[0].machines[0].status, "active");
