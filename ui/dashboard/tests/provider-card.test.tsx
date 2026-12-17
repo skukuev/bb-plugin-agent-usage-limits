@@ -90,3 +90,31 @@ test("mergeDirectory подхватывает иконку отключённо�
   assert.equal(claude.icon.logoUrl, "/api/v1/plugins/provider-claude-code/assets/icon?h=abc");
   assert.equal(claude.name, "Claude Code");
 });
+
+test("orderedProviders всегда выносит неактивные провайдеры noSubs вниз списка при sync и ручном порядке", () => {
+  const directory = [
+    { id: "acp-antigravity", displayName: "Antigravity" },
+    { id: "codex", displayName: "Codex" },
+    { id: "acp-opencode", displayName: "opencode" },
+    { id: "acp-kimi-code", displayName: "Kimi Code" },
+    { id: "claude-code", displayName: "Claude Code" },
+  ];
+  const providers: Provider[] = [
+    { id: "codex", name: "Codex", enabled: true, noSubs: false },
+    { id: "kimi", name: "Kimi Code", enabled: true, noSubs: false },
+    { id: "agy", name: "Antigravity", enabled: true, noSubs: false },
+    { id: "claude-code", name: "Claude Code", enabled: true, noSubs: true },
+    { id: "acp-opencode", name: "OpenCode Go", enabled: true, noSubs: true },
+  ];
+  const synced = orderedProviders(providers, directory, { sync: true, ids: [] });
+  assert.deepEqual(synced.map(({ provider }) => provider.id), [
+    "agy", "codex", "kimi", "acp-opencode", "claude-code",
+  ]);
+  const manual = orderedProviders(providers, directory, {
+    sync: false,
+    ids: ["acp-opencode", "kimi", "claude-code", "codex", "agy"],
+  });
+  assert.deepEqual(manual.map(({ provider }) => provider.id), [
+    "kimi", "codex", "agy", "acp-opencode", "claude-code",
+  ]);
+});

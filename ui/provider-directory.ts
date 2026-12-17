@@ -54,5 +54,7 @@ export function orderedProviders(
       name: match?.entry.displayName ?? provider.name,
       order: order.sync ? match?.order ?? directory.length : manualOrder.get(provider.id) ?? manualOrder.size,
     };
-  }).sort((left, right) => left.order - right.order);
+  }).sort((left, right) =>
+    Number(Boolean(left.provider.noSubs)) - Number(Boolean(right.provider.noSubs))
+    || left.order - right.order);
 }
