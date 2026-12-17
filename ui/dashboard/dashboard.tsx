@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { buttonClass, message, request, type Provider } from "../limits-client";
+import { buttonClass, isMachineIssueError, message, request, type Provider } from "../limits-client";
 import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { useFaviconColor } from "./favicon-color";
 import { dashboardText, defaultDashboardLanguage, localizeProviderText, resolveDashboardLanguage } from "./language";
@@ -146,6 +146,8 @@ export function Dashboard({ directory, openSettings }: {
           const machineAccounts = new Map(provider.accounts?.flatMap(({ accountId, machines }) =>
             machines.map(({ id }) => [id, accountId] as const)));
           const firstAccount = provider.accounts?.[0]?.accountId;
+          const hasErrors = Boolean(provider.error || provider.machineIssues?.some(({ status }) => isMachineIssueError(status)));
+          if (!provider.accounts?.length && provider.hideWhenEmpty && !hasErrors) return null;
           return (
             <div key={provider.id} className="space-y-3">
               {provider.accounts?.length ? provider.accounts.map((account) => (

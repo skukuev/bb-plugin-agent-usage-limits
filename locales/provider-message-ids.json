@@ -33,5 +33,6 @@
   "Сервер дашборда недоступен.": "serverUnavailable",
   "Данные недоступны.": "dataUnavailable",
   "The dashboard server is unavailable.": "serverUnavailable",
-  "Data is unavailable.": "dataUnavailable"
+  "Data is unavailable.": "dataUnavailable",
+  "Claude Code не вернул квоты через BB SDK.": "noClaudeCodeQuotas"
 }

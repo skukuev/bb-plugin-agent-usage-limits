@@ -6,6 +6,7 @@
     "machineOffline": "离线",
     "machineUnverified": "登录未验证",
     "machineEmailUnavailable": "无法获取电子邮件",
+    "machineSessionExpired": "会话已过期",
     "machineSignedOut": "未登录",
     "noActiveAccounts": "没有活跃账号",
     "machineIssues": "{provider} 机器错误",
@@ -39,6 +40,7 @@
     "refreshProvider": "刷新 {provider} 的限额",
     "refresh": "刷新",
     "email": "电子邮件",
+    "account": "账号",
     "plan": "订阅方案",
     "subscriptionExpiry": "到期日期",
     "subscriptionDaysRemaining": "{days}天",
@@ -79,6 +81,7 @@
     "providerNotFound": "未找到服务商。",
     "serverUnavailable": "仪表板服务器不可用。",
     "dataUnavailable": "数据不可用。",
+    "noClaudeCodeQuotas": "Claude Code 未通过 BB SDK 返回额度。",
     "codexMethodError": "Codex 调用 {method} 时返回错误。"
   }
 }

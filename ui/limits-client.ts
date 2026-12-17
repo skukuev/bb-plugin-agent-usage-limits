@@ -49,7 +49,7 @@ export type SubscriptionsConfig = {
 
 export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "resets" | "updatedAt"> & {
   accountId: string;
-  account: { email: string; plan?: string; region?: string };
+  account: { email: string; identityKind?: "email" | "account"; plan?: string; region?: string };
   machines: Machine[];
   subscription?: AccountSubscription;
 };
@@ -57,11 +57,11 @@ export type AccountCard = Pick<Provider, "accountError" | "error" | "limits" | "
 export type MachineIssue = {
   id: string;
   name: string;
-  status: "profile-unavailable" | "email-unavailable" | "signed-out" | "offline";
+  status: "profile-unavailable" | "email-unavailable" | "session-expired" | "signed-out" | "offline";
 };
 
 export function isMachineIssueError(status?: Machine["status"] | "cli-missing") {
-  return status === "error" || status === "profile-unavailable" || status === "email-unavailable";
+  return status === "error" || status === "profile-unavailable" || status === "email-unavailable" || status === "session-expired";
 }
 
 export type Provider = {
@@ -69,11 +69,12 @@ export type Provider = {
   accountId?: string;
   name: string;
   enabled: boolean;
+  hideWhenEmpty?: boolean;
   accounts?: AccountCard[];
   machineIssues?: MachineIssue[];
   automaticRefreshDue?: boolean;
   retryInMs?: number;
-  account?: { email?: string; plan?: string; region?: string };
+  account?: { email?: string; identityKind?: "email" | "account"; plan?: string; region?: string };
   limits?: { name: string; windows: LimitWindow[] }[];
   accountError?: string;
   error?: string;

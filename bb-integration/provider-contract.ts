@@ -1,7 +1,11 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
-export const providerId = z.enum(["codex", "kimi", "agy"]);
+export const hostProviderId = z.enum(["codex", "kimi", "agy"]);
+export type HostProviderId = z.output<typeof hostProviderId>;
+export const sdkProviderId = z.enum(["claude-code"]);
+export type SdkProviderId = z.output<typeof sdkProviderId>;
+export const providerId = z.enum(["codex", "kimi", "agy", "claude-code"]);
 export type ProviderId = z.output<typeof providerId>;
 
 const email = z.string().min(1);
@@ -22,7 +26,7 @@ export const accountKey = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const providerContract = defineRpcContract({
   profile: {
-    input: z.object({ provider: providerId }),
+    input: z.object({ provider: hostProviderId }),
     output: z.discriminatedUnion("status", [
       z.object({ status: z.literal("signed-in"), email }),
       z.object({ status: z.enum(["signed-out", "cli-missing", "profile-unavailable", "email-unavailable"]) }),
@@ -33,7 +37,7 @@ export const providerContract = defineRpcContract({
     output: z.object({ outcome: resetOutcome }),
   },
   quota: {
-    input: z.object({ provider: providerId, email }),
+    input: z.object({ provider: hostProviderId, email }),
     output: z.discriminatedUnion("status", [
       z.object({
         status: z.literal("ok"),

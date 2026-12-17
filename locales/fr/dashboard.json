@@ -6,6 +6,7 @@
     "machineOffline": "Hors ligne",
     "machineUnverified": "Connexion non vérifiée",
     "machineEmailUnavailable": "Adresse e-mail indisponible",
+    "machineSessionExpired": "Session expirée",
     "machineSignedOut": "Déconnectée",
     "noActiveAccounts": "Aucun compte actif",
     "machineIssues": "Erreurs des machines {provider}",
@@ -39,6 +40,7 @@
     "refreshProvider": "Actualiser les limites de {provider}",
     "refresh": "Actualiser",
     "email": "Adresse e-mail",
+    "account": "Compte",
     "plan": "Abonnement",
     "subscriptionExpiry": "Expiration",
     "subscriptionDaysRemaining": "{days} j",
@@ -79,6 +81,7 @@
     "providerNotFound": "Fournisseur introuvable.",
     "serverUnavailable": "Le serveur du tableau de bord est indisponible.",
     "dataUnavailable": "Les données sont indisponibles.",
+    "noClaudeCodeQuotas": "Claude Code n’a renvoyé aucun quota via le SDK BB.",
     "codexMethodError": "Codex a renvoyé une erreur lors de l’appel à {method}."
   }
 }

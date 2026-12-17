@@ -24,6 +24,7 @@ const DEFAULT_NAMES: Record<ProviderId, string> = {
   codex: "Codex",
   kimi: "Kimi Code",
   agy: "Antigravity",
+  "claude-code": "Claude Code",
 };
 
 type StoredSubscription = {

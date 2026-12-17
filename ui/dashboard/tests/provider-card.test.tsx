@@ -38,3 +38,32 @@ test("название карточки Antigravity ведёт на Gemini Usage
   assertTitleLink({ id: "agy", name: "Antigravity", enabled: true },
     "https://gemini.google.com/usage?pli=1");
 });
+
+test("карточка Claude Code ведёт на claude.ai и показывает Аккаунт для метки #N", () => {
+  assertTitleLink({ id: "claude-code", name: "Claude Code", enabled: true },
+    "https://claude.ai/settings/usage");
+  const card = ProviderCard({
+    provider: {
+      id: "claude-code",
+      name: "Claude Code",
+      enabled: true,
+      account: { email: "Claude Code #1", identityKind: "account", plan: "Max" },
+      updatedAt: "2026-12-17T00:00:00Z",
+      machineIssues: [{ id: "m1", name: "laptop", status: "session-expired" }],
+    },
+    icon: { id: "claude-code" },
+    language: "ru",
+    pending: false,
+    refresh: () => {},
+  });
+  const all = elements(card);
+  const dts = all.filter(({ type }) => type === "dt").map(({ props }) => props.children);
+  assert.ok(dts.includes("Аккаунт"));
+  assert.ok(!dts.includes("Почта"));
+  const machineErrorsEl = all.find(({ type }) => typeof type === "function" && type.name === "MachineErrors");
+  assert.ok(machineErrorsEl);
+  const renderedErrors = (machineErrorsEl.type as (props: unknown) => ReactNode)(machineErrorsEl.props);
+  const alerts = elements(renderedErrors).filter(({ type }) => type === "p").map(({ props }) =>
+    Array.isArray(props.children) ? props.children.join("") : String(props.children ?? ""));
+  assert.ok(alerts.some((text) => text.includes("laptop") && text.includes("Сессия истекла")));
+});

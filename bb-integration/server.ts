@@ -2,9 +2,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { bbSdkProviderAccounts } from "./bb-sdk-adapter";
+import { BB_SDK_PROFILES } from "./bb-sdk-profiles";
 import { codexReset } from "./codex-reset";
 import { providerAccounts } from "./provider-accounts";
-import { accountKey, providerContract, providerId, resetKey } from "./provider-contract";
+import { accountKey, hostProviderId, providerContract, providerId, resetKey, sdkProviderId, type ProviderId } from "./provider-contract";
 import {
   dashboardLanguageSchema,
   providerOrderSchema,
@@ -53,7 +55,11 @@ export default function activate(bb: BbPluginApi) {
 export function registerUsageLimits(bb: BbPluginApi, options: UsageLimitsOptions = {}) {
   const host = bb.hosts.experimental_client({ contract: providerContract });
   const settings = settingsStore(bb, options);
-  const providers = new Map(providerId.options.map((id) => [id, providerAccounts(bb, host, id)]));
+  const hostProviders = new Map(hostProviderId.options.map((id) => [id, providerAccounts(bb, host, id)]));
+  const providers = new Map<ProviderId, Pick<ReturnType<typeof providerAccounts>, "current" | "refresh" | "cancel">>([
+    ...hostProviders,
+    ...sdkProviderId.options.map((id) => [id, bbSdkProviderAccounts(bb, BB_SDK_PROFILES[id])] as const),
+  ]);
   const subscriptions = subscriptionStore(bb, async () => (await settings.snapshot()).providers, options.subscriptions);
   const reset = codexReset(bb, host);
   subscriptions.start();
@@ -149,7 +155,7 @@ export function registerUsageLimits(bb: BbPluginApi, options: UsageLimitsOptions
       const data = await settings.snapshot();
       const codex = data.providers.find(({ id }) => id === "codex");
       if (!codex?.enabled) return jsonError(409, "Адаптер Codex отключён.");
-      const result = await reset(key.toLowerCase(), accountId, () => providers.get("codex")!.lastQuotaSource({
+      const result = await reset(key.toLowerCase(), accountId, () => hostProviders.get("codex")!.lastQuotaSource({
         policy: data.refreshPolicy,
         target: accountId,
       }));

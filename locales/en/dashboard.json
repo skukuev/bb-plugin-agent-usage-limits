@@ -6,6 +6,7 @@
     "machineOffline": "Offline",
     "machineUnverified": "Sign-in unverified",
     "machineEmailUnavailable": "Email is unavailable",
+    "machineSessionExpired": "Session expired",
     "machineSignedOut": "Signed out",
     "noActiveAccounts": "No active accounts",
     "machineIssues": "Machine errors for {provider}",
@@ -39,6 +40,7 @@
     "refreshProvider": "Refresh limits for {provider}",
     "refresh": "Refresh",
     "email": "Email",
+    "account": "Account",
     "plan": "Plan",
     "subscriptionExpiry": "Expires",
     "subscriptionDaysRemaining": "{days} d",
@@ -79,6 +81,7 @@
     "providerNotFound": "Provider not found.",
     "serverUnavailable": "The dashboard server is unavailable.",
     "dataUnavailable": "Data is unavailable.",
+    "noClaudeCodeQuotas": "Claude Code did not return quotas through BB SDK.",
     "codexMethodError": "Codex returned an error while calling {method}."
   }
 }

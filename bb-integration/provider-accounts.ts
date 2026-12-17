@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import type { ProviderHostClient, ProviderId } from "./provider-contract";
+import type { HostProviderId, ProviderHostClient } from "./provider-contract";
 import { isMachineIssueError, type AccountCard, type Machine, type MachineIssue, type Provider, type RefreshPolicy } from "../ui/limits-client";
 
 function accountId(email: string) {
@@ -38,7 +38,7 @@ type Options = {
   listHosts?: () => Promise<Host[]>;
 };
 
-const quotaErrors: Record<ProviderId, string> = {
+const quotaErrors: Record<HostProviderId, string> = {
   agy: "Antigravity CLI не вернул квоты. Проверьте вход через Google Account и agy usage --json.",
   codex: "Codex не вернул результат.",
   kimi: "Локальный сервер Kimi Code не вернул данные.",
@@ -73,7 +73,7 @@ function accountCards(state: State, machines: Host[], offlineHosts: ReadonlySet<
 export function providerAccounts(
   bb: BbPluginApi,
   client: ProviderHostClient,
-  id: ProviderId,
+  id: HostProviderId,
 ) {
   const storageKey = id === "agy" ? "antigravity-accounts" : `provider-accounts:${id}`;
   let failures = new Set<string>();

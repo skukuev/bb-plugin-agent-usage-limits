@@ -6,6 +6,7 @@
     "machineOffline": "Offline",
     "machineUnverified": "Anmeldung nicht bestätigt",
     "machineEmailUnavailable": "E-Mail-Adresse fehlt",
+    "machineSessionExpired": "Sitzung abgelaufen",
     "machineSignedOut": "Abgemeldet",
     "noActiveAccounts": "Keine aktiven Konten",
     "machineIssues": "Gerätefehler bei {provider}",
@@ -39,6 +40,7 @@
     "refreshProvider": "Limits für {provider} aktualisieren",
     "refresh": "Aktualisieren",
     "email": "E-Mail-Adresse",
+    "account": "Konto",
     "plan": "Tarif",
     "subscriptionExpiry": "Gültig bis",
     "subscriptionDaysRemaining": "{days} Tg.",
@@ -79,6 +81,7 @@
     "providerNotFound": "Anbieter nicht gefunden.",
     "serverUnavailable": "Der Dashboard-Server ist nicht verfügbar.",
     "dataUnavailable": "Es sind keine Daten verfügbar.",
+    "noClaudeCodeQuotas": "Claude Code hat keine Kontingente über das BB SDK zurückgegeben.",
     "codexMethodError": "Codex hat beim Aufruf von {method} einen Fehler zurückgegeben."
   }
 }

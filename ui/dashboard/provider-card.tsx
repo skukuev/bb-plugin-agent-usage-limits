@@ -167,6 +167,8 @@ function usageUrl(provider: Provider) {
         : "https://www.kimi.com/membership/subscription?tab=quota";
     case "agy":
       return "https://gemini.google.com/usage?pli=1";
+    case "claude-code":
+      return "https://claude.ai/settings/usage";
   }
 }
 
@@ -176,6 +178,7 @@ const machineStatuses = {
   unverified: "machineUnverified",
   error: "machineUnverified",
   "email-unavailable": "machineEmailUnavailable",
+  "session-expired": "machineSessionExpired",
   "profile-unavailable": "machineUnverified",
   "signed-out": "machineSignedOut",
 } as const;
@@ -245,7 +248,7 @@ export function ProviderCard({ provider, icon, pending, refresh, machines, langu
         <dl className="grid gap-x-3 gap-y-1 break-words text-sm" style={{ gridTemplateColumns: "auto minmax(0, 1fr)" }}>
           {showAccount && (
             <>
-              <dt className="text-muted-foreground">{t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
+              <dt className="text-muted-foreground">{provider.account?.identityKind === "account" ? t("account") : t("email")}</dt><dd>{provider.account?.email ?? t("unknown")}</dd>
               <dt className="text-muted-foreground">{t("plan")}</dt><dd>{provider.account?.plan ?? t("unknown")}</dd>
               {activeUntil && (
                 <>

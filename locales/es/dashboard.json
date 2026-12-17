@@ -6,6 +6,7 @@
     "machineOffline": "Sin conexión",
     "machineUnverified": "Inicio de sesión sin verificar",
     "machineEmailUnavailable": "Correo no disponible",
+    "machineSessionExpired": "Sesión caducada",
     "machineSignedOut": "Sesión cerrada",
     "noActiveAccounts": "No hay cuentas activas",
     "machineIssues": "Errores en las máquinas de {provider}",
@@ -39,6 +40,7 @@
     "refreshProvider": "Actualizar los límites de {provider}",
     "refresh": "Actualizar",
     "email": "Correo electrónico",
+    "account": "Cuenta",
     "plan": "Plan",
     "subscriptionExpiry": "Vencimiento",
     "subscriptionDaysRemaining": "{days} d",
@@ -79,6 +81,7 @@
     "providerNotFound": "No se encontró el proveedor.",
     "serverUnavailable": "El servidor del panel no está disponible.",
     "dataUnavailable": "No hay datos disponibles.",
+    "noClaudeCodeQuotas": "Claude Code no devolvió cuotas mediante el SDK de BB.",
     "codexMethodError": "Codex devolvió un error al llamar a {method}."
   }
 }
