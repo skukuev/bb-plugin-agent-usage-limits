@@ -102,6 +102,9 @@ test("хранит дефолтные настройки, валидирует �
     assert.deepEqual(initial.catalog, [
       { id: "claude-code", displayName: "Claude Code", logoUrl: "/api/v1/plugins/provider-claude-code/assets/icon?h=test" },
     ]);
+    assert.equal(initial.providers.find((p: { id: string; noSubs?: boolean }) => p.id === "claude-code")?.noSubs, true);
+    assert.equal(initial.providers.find((p: { id: string; noSubs?: boolean }) => p.id === "acp-opencode")?.noSubs, true);
+    assert.equal(initial.providers.find((p: { id: string; noSubs?: boolean }) => p.id === "codex")?.noSubs, false);
 
     // Refresh policy updates & clearing back to default
     assert.equal((await first.post("/api/refresh-policy", { retrySeconds: -1 })).status, 400);

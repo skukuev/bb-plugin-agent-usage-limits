@@ -48,6 +48,14 @@ function sameOrigin(header: string | undefined) {
   return !header || header === "same-origin";
 }
 
+const bbCatalogIds: Record<ProviderId, string> = {
+  codex: "codex",
+  kimi: "acp-kimi-code",
+  agy: "acp-antigravity",
+  "claude-code": "claude-code",
+  "acp-opencode": "acp-opencode",
+};
+
 export default function activate(bb: BbPluginApi) {
   registerUsageLimits(bb, { legacySettingsPath: join(pluginDir, "provider-settings.json") });
 }
@@ -116,6 +124,13 @@ export function registerUsageLimits(bb: BbPluginApi, options: UsageLimitsOptions
               subscriptions.buildConfig(listing),
               bb.sdk.providers?.catalog?.().catch(() => []) ?? Promise.resolve([]),
             ]);
+            const catalogById = new Map(catalogEntries.map((entry) => [entry.id, entry]));
+            const enriched = listing.map((entry) => {
+              const id = providerId.safeParse(entry.id);
+              const bbEntry = id.success ? catalogById.get(bbCatalogIds[id.data]) : undefined;
+              const disabledInBb = bbEntry !== undefined && (!bbEntry.enabled || !bbEntry.pluginEnabled);
+              return disabledInBb ? { ...entry, noSubs: true } : entry;
+            });
             const catalog = catalogEntries.map((entry) => ({
               id: entry.id,
               displayName: entry.displayName,
@@ -123,7 +138,7 @@ export function registerUsageLimits(bb: BbPluginApi, options: UsageLimitsOptions
               ...(entry.info?.icon ? { icon: entry.info.icon } : {}),
               ...(entry.info?.strings?.iconTint ? { strings: { iconTint: entry.info.strings.iconTint } } : {}),
             }));
-            return jsonOk({ ...data, providers: listing, subscriptions: summary, catalog });
+            return jsonOk({ ...data, providers: enriched, subscriptions: summary, catalog });
           }
           return jsonOk({ updatedAt: new Date().toISOString(), providers: listing });
         }

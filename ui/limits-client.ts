@@ -70,6 +70,7 @@ export type Provider = {
   name: string;
   enabled: boolean;
   hideWhenEmpty?: boolean;
+  noSubs?: boolean;
   accounts?: AccountCard[];
   machineIssues?: MachineIssue[];
   automaticRefreshDue?: boolean;

@@ -298,6 +298,8 @@ test("OpenCode Go тихо скрывает BYOK (unauthenticated), читает
     assert.equal(res.accounts.length, 0);
     assert.deepEqual(res.machineIssues, []);
     assert.equal(res.hideWhenEmpty, true);
+    const overview = await byok.providers();
+    assert.equal(overview.providers.find((p) => p.id === "acp-opencode")?.noSubs, true);
   } finally {
     byok.dispose();
   }
@@ -382,6 +384,7 @@ test("OpenCode Go тихо скрывает BYOK (unauthenticated), читает
     });
     assert.equal(saveSub.status, 200);
     const overview = await go.providers();
+    assert.equal(overview.providers.find((p) => p.id === "acp-opencode")?.noSubs, false);
     const row = overview.subscriptions.accounts.find((a) => a.accountId === anon.accountId);
     assert.equal(row?.email, anon.account.email);
     assert.equal(row?.activeUntil, "2026-12-28");

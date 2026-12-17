@@ -301,6 +301,30 @@ test("настройки видимости скрывают карточку и
   assert.ok(await view.findByRole("link", { name: "Codex" }));
 });
 
+test("настройки показывают провайдер без подписок как неактивный со статусом No subs и серой иконкой", async (t) => {
+  const active = provider("codex", "Codex", snapshot("codex@example.test"));
+  const inactive: Provider = { id: "claude-code", name: "Claude Code", enabled: true, noSubs: true, accounts: [] };
+  const reply: Reply = () => Response.json({
+    providers: [active, inactive],
+    refreshPolicy: { freshnessSeconds: 120, retrySeconds: 0 },
+    refreshOverrides: { freshnessSeconds: null, retrySeconds: null },
+    refreshDefaults: { freshnessSeconds: 120, retrySeconds: 0 },
+    dashboardLanguage: "en",
+    providerOrder: { sync: false, ids: ["codex", "claude-code"] },
+  });
+  setup(t, { "GET providers": [reply] });
+  const { ProviderSettings } = await import("../../settings/provider-settings");
+  const view = render(<ProviderSettings directory={[]} />);
+  assert.ok(await view.findByText("No subs"));
+  const claudeSwitch = view.getByRole("switch", { name: /Claude Code/ }) as HTMLInputElement;
+  assert.equal(claudeSwitch.disabled, true);
+  assert.equal(claudeSwitch.checked, false);
+  const reorderBtn = view.getByRole("button", { name: "Reorder Claude Code" }) as HTMLButtonElement;
+  assert.equal(reorderBtn.disabled, true);
+  const row = claudeSwitch.closest("li");
+  assert.ok(row?.innerHTML.includes("grayscale"));
+});
+
 test("settings save English and the dashboard localizes existing snapshots", async (t) => {
   const agy = provider("agy", "Antigravity", {
     ...snapshot("agy@example.test"),

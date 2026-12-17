@@ -125,10 +125,19 @@ export function bbSdkProviderAccounts(bb: BbPluginApi, profile: BbSdkProviderPro
     };
   }
 
+  function hasSavedAccounts(state: State, machines: Host[]): boolean {
+    return accountCards(state, machines, offlineHosts).length > 0 || Object.keys(state.snapshots).length > 0;
+  }
+
   async function current(provider: Provider, options: Options) {
-    if (!provider.enabled) return provider;
     const { state, machines } = await load(options);
-    return result(provider, state, machines, options.policy);
+    if (!provider.enabled) {
+      return { ...provider, hideWhenEmpty: true, noSubs: !hasSavedAccounts(state, machines) };
+    }
+    const view = result(provider, state, machines, options.policy);
+    const hasErrors = Boolean(view.machineIssues?.some(({ status }) => isMachineIssueError(status)));
+    const hasSubs = (view.accounts?.length ?? 0) > 0 && view.accounts!.some((a) => a.limits === undefined || a.limits.length > 0);
+    return { ...view, noSubs: !hasSubs && !hasErrors };
   }
 
   async function poll(provider: Provider, options: Options, requested: number) {
