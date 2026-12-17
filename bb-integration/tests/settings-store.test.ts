@@ -21,7 +21,21 @@ function createTestServer({
   const machines = [{ id: "server", name: "Server", status: "connected", type: "persistent" }];
   const bb = {
     http: { route: (method: string, path: string, handler: PluginHttpHandler) => app.on(method, path, handler) },
-    sdk: { hosts: { list: async () => machines, get: async () => machines[0] } },
+    sdk: {
+      hosts: { list: async () => machines, get: async () => machines[0] },
+      providers: {
+        catalog: async () => [
+          {
+            id: "claude-code",
+            displayName: "Claude Code",
+            enabled: false,
+            pluginEnabled: false,
+            available: false,
+            logoUrl: "/api/v1/plugins/provider-claude-code/assets/icon?h=test",
+          },
+        ],
+      },
+    },
     storage: {
       kv: {
         get: async (key: string) => {
@@ -84,6 +98,9 @@ test("хранит дефолтные настройки, валидирует �
     assert.deepEqual(initial.providerOrder, { sync: true, ids: [] });
     assert.deepEqual(initial.providers.map((p: { id: string; enabled: boolean }) => [p.id, p.enabled]), [
       ["codex", true], ["kimi", true], ["agy", true], ["claude-code", true], ["acp-opencode", true],
+    ]);
+    assert.deepEqual(initial.catalog, [
+      { id: "claude-code", displayName: "Claude Code", logoUrl: "/api/v1/plugins/provider-claude-code/assets/icon?h=test" },
     ]);
 
     // Refresh policy updates & clearing back to default

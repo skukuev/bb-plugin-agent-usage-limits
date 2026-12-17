@@ -10,6 +10,26 @@ export type ProviderOrder = {
 
 export const defaultProviderOrder: ProviderOrder = { sync: true, ids: [] };
 
+export function mergeDirectory(
+  directory: readonly DirectoryProvider[],
+  catalog?: readonly DirectoryProvider[],
+): DirectoryProvider[] {
+  if (!catalog?.length) return [...directory];
+  const merged = directory.map((entry) => {
+    if (entry.logoUrl || entry.icon) return entry;
+    const fromCatalog = catalog.find((item) => item.id === entry.id);
+    return fromCatalog ? { ...fromCatalog, ...entry, logoUrl: entry.logoUrl ?? fromCatalog.logoUrl } : entry;
+  });
+  const seen = new Set(merged.map((entry) => entry.id));
+  for (const entry of catalog) {
+    if (!seen.has(entry.id)) {
+      merged.push(entry);
+      seen.add(entry.id);
+    }
+  }
+  return merged;
+}
+
 const directoryIds: Record<string, string> = {
   codex: "codex",
   kimi: "acp-kimi-code",

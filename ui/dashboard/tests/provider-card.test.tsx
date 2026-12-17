@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Children, isValidElement, type ReactNode } from "react";
 import type { Provider } from "../../limits-client";
+import { mergeDirectory, orderedProviders } from "../../provider-directory";
 import { ProviderCard } from "../provider-card";
 
 function elements(node: ReactNode): Array<React.ReactElement<{ children?: ReactNode; href?: string; target?: string }>> {
@@ -71,4 +72,21 @@ test("карточка Claude Code ведёт на claude.ai и показыва
 test("карточка OpenCode Go ведёт на раздел подписок OpenCode Console", () => {
   assertTitleLink({ id: "acp-opencode", name: "OpenCode Go", enabled: true },
     "https://opencode.ai/console/subscriptions");
+});
+
+test("mergeDirectory подхватывает иконку отключённого провайдера Claude Code из каталога BB", () => {
+  const active = [{ id: "codex", displayName: "Codex", logoUrl: "/api/v1/system/providers/codex/logo" }];
+  const catalog = [
+    ...active,
+    { id: "claude-code", displayName: "Claude Code", logoUrl: "/api/v1/plugins/provider-claude-code/assets/icon?h=abc" },
+  ];
+  const merged = mergeDirectory(active, catalog);
+  const rows = orderedProviders([
+    { id: "codex", name: "Codex", enabled: true },
+    { id: "claude-code", name: "Claude Code", enabled: true },
+  ], merged);
+  const claude = rows.find(({ provider }) => provider.id === "claude-code");
+  assert.ok(claude && "logoUrl" in claude.icon);
+  assert.equal(claude.icon.logoUrl, "/api/v1/plugins/provider-claude-code/assets/icon?h=abc");
+  assert.equal(claude.name, "Claude Code");
 });

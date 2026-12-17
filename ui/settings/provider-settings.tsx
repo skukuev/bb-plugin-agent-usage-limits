@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { message, request, type Provider, type RefreshPolicy, type SubscriptionsConfig } from "../limits-client";
 
 import { resolveDashboardLanguage } from "../dashboard/language";
-import { defaultProviderOrder, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
+import { defaultProviderOrder, mergeDirectory, orderedProviders, type DirectoryProvider, type ProviderOrder } from "../provider-directory";
 import { DashboardLanguageSetting } from "./dashboard-language";
 import { fieldLabelClass, fieldRowClass } from "./field-style";
 import { ProviderRows } from "./provider-rows";
@@ -17,6 +17,7 @@ type RefreshIntervals = {
 
 export function ProviderSettings({ directory }: { directory: readonly DirectoryProvider[] }) {
   const [providers, setProviders] = useState<Provider[]>();
+  const [catalog, setCatalog] = useState<DirectoryProvider[]>();
   const [order, setOrder] = useState(defaultProviderOrder);
   const [pending, setPending] = useState(false);
   const [intervals, setIntervals] = useState<RefreshIntervals>();
@@ -25,9 +26,10 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
 
   useEffect(() => {
     const controller = new AbortController();
-    request<{ providers: Provider[]; providerOrder?: ProviderOrder; subscriptions?: SubscriptionsConfig } & RefreshIntervals>("providers", { signal: controller.signal })
-      .then(({ providers, refreshDefaults, refreshOverrides, dashboardLanguage, providerOrder, subscriptions }) => {
+    request<{ providers: Provider[]; catalog?: DirectoryProvider[]; providerOrder?: ProviderOrder; subscriptions?: SubscriptionsConfig } & RefreshIntervals>("providers", { signal: controller.signal })
+      .then(({ providers, catalog, refreshDefaults, refreshOverrides, dashboardLanguage, providerOrder, subscriptions }) => {
         setOrder(providerOrder ?? defaultProviderOrder);
+        setCatalog(catalog);
         setProviders(providers);
         setIntervals({ refreshDefaults, refreshOverrides, dashboardLanguage });
         if (subscriptions) setSubscriptions(subscriptions);
@@ -73,14 +75,16 @@ export function ProviderSettings({ directory }: { directory: readonly DirectoryP
     }
   }
 
+  const fullDirectory = mergeDirectory(directory, catalog);
+
   function syncOrder(sync: boolean) {
     if (!providers) return;
     const source = order.ids.length ? { ...order, sync: false } : order;
-    const ids = orderedProviders(providers, directory, source).map(({ provider }) => provider.id);
+    const ids = orderedProviders(providers, fullDirectory, source).map(({ provider }) => provider.id);
     void saveOrder({ sync, ids });
   }
 
-  const cards = providers && orderedProviders(providers, directory, order);
+  const cards = providers && orderedProviders(providers, fullDirectory, order);
 
   return (
     <>

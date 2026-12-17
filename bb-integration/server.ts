@@ -112,8 +112,18 @@ export function registerUsageLimits(bb: BbPluginApi, options: UsageLimitsOptions
             }
           }));
           if (path === "/api/providers") {
-            const summary = await subscriptions.buildConfig(listing);
-            return jsonOk({ ...data, providers: listing, subscriptions: summary });
+            const [summary, catalogEntries] = await Promise.all([
+              subscriptions.buildConfig(listing),
+              bb.sdk.providers?.catalog?.().catch(() => []) ?? Promise.resolve([]),
+            ]);
+            const catalog = catalogEntries.map((entry) => ({
+              id: entry.id,
+              displayName: entry.displayName,
+              logoUrl: entry.logoUrl ?? entry.info?.logoUrl ?? null,
+              ...(entry.info?.icon ? { icon: entry.info.icon } : {}),
+              ...(entry.info?.strings?.iconTint ? { strings: { iconTint: entry.info.strings.iconTint } } : {}),
+            }));
+            return jsonOk({ ...data, providers: listing, subscriptions: summary, catalog });
           }
           return jsonOk({ updatedAt: new Date().toISOString(), providers: listing });
         }
