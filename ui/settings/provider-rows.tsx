@@ -22,9 +22,6 @@ export function ProviderRows({ rows, sync, pending, move, toggle }: {
     <DndContext sensors={sensors} collisionDetection={closestCenter}
       onDragEnd={({ active, over }) => {
         if (sync || pending || !over || active.id === over.id) return;
-        const activeRow = rows.find(({ provider }) => provider.id === String(active.id));
-        const overRow = rows.find(({ provider }) => provider.id === String(over.id));
-        if (activeRow?.provider.noSubs || overRow?.provider.noSubs) return;
         move(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
       }}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
