@@ -83,7 +83,7 @@ test("хранит дефолтные настройки, валидирует �
     assert.equal(initial.dashboardLanguage, "en");
     assert.deepEqual(initial.providerOrder, { sync: true, ids: [] });
     assert.deepEqual(initial.providers.map((p: { id: string; enabled: boolean }) => [p.id, p.enabled]), [
-      ["codex", true], ["kimi", true], ["agy", true], ["claude-code", true],
+      ["codex", true], ["kimi", true], ["agy", true], ["claude-code", true], ["acp-opencode", true],
     ]);
 
     // Refresh policy updates & clearing back to default
@@ -123,7 +123,7 @@ test("хранит дефолтные настройки, валидирует �
     assert.equal((await first.post("/api/providers", { id: "codex", enabled: false }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
     assert.equal((await first.post("/api/providers", { id: "unknown", enabled: false })).status, 400);
     const toggled = await (await first.post("/api/providers", { id: "agy", enabled: false })).json();
-    assert.deepEqual(toggled, { providers: { codex: true, kimi: true, agy: false, "claude-code": true } });
+    assert.deepEqual(toggled, { providers: { codex: true, kimi: true, agy: false, "claude-code": true, "acp-opencode": true } });
   } finally {
     first.dispose();
   }

@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-agent-usage-limits",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "type": "module",
   "engines": {
     "bb": ">=0.52",
@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Agent Usage Limits",
-    "description": "Usage limits for Codex, Kimi Code, Antigravity, and Claude Code in the BB sidebar.",
+    "description": "Usage limits for Codex, Kimi Code, Antigravity, Claude Code, and OpenCode Go in the BB sidebar.",
     "branding": {
       "icon": "ChartColumn"
     },

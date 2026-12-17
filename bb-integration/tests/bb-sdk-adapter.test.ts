@@ -284,3 +284,108 @@ test("мапит статусы BB SDK: скрывает not_installed/отсу�
     api.dispose();
   }
 });
+
+test("OpenCode Go тихо скрывает BYOK (unauthenticated), читает 3 окна и поддерживает #N для анонимных машин и accountKey", async () => {
+  // 1. BYOK (unauthenticated) без подписки Go — тихо скрыто, без ошибок и карточек
+  const byok = setup({
+    machines: [{ id: "byok-host", name: "BYOK", status: "connected", type: "persistent" }],
+    states: {
+      "byok-host": [{ providerId: "acp-opencode", status: "unauthenticated", accountEmail: null, planLabel: null }],
+    },
+  });
+  try {
+    const res = await byok.refresh("", "acp-opencode");
+    assert.equal(res.accounts.length, 0);
+    assert.deepEqual(res.machineIssues, []);
+    assert.equal(res.hideWhenEmpty, true);
+  } finally {
+    byok.dispose();
+  }
+
+  // 2. 3 окна (5 ч, 1 нед, 1 мес), пропуск cost, склейка по accountKey и раздельные анонимные карточки
+  const go = setup({
+    machines: [
+      { id: "m1", name: "M1", status: "connected", type: "persistent" },
+      { id: "m2", name: "M2", status: "connected", type: "persistent" },
+      { id: "m3", name: "M3", status: "connected", type: "persistent" },
+    ],
+    states: {
+      m1: [{ providerId: "acp-opencode", status: "ready", accountEmail: null, planLabel: "Go Plus" }],
+      m2: [{ providerId: "acp-opencode", status: "ready", accountEmail: null, planLabel: "Go Plus" }],
+      m3: [{ providerId: "acp-opencode", status: "ready", accountEmail: null, planLabel: "Go" }],
+    },
+    usages: {
+      m1: {
+        "acp-opencode": {
+          status: "ok",
+          accountEmail: null,
+          accountKey: "opencode:org-1",
+          planLabel: "Go Plus",
+          windows: [
+            { label: "5-hour window", kind: "five-hour", usedPercent: 10, resetsAt: "2026-12-17T05:00:00Z" },
+            { label: "Weekly window", kind: "weekly", usedPercent: 35, resetsAt: "2026-12-23T00:00:00Z" },
+            { label: "Monthly window", kind: "monthly", usedPercent: 55, resetsAt: "2027-01-01T00:00:00Z" },
+            { label: "Extra usage", kind: "monthly", usedPercent: 5, resetsAt: null, cost: { usedUsdCents: 50, limitUsdCents: 1000 } },
+          ],
+        },
+      },
+      m2: {
+        "acp-opencode": {
+          status: "ok",
+          accountEmail: null,
+          accountKey: "opencode:org-1",
+          planLabel: "Go Plus",
+          windows: [],
+        },
+      },
+      m3: {
+        "acp-opencode": {
+          status: "ok",
+          accountEmail: null,
+          accountKey: null,
+          planLabel: "Go",
+          windows: [
+            { label: "Monthly window", kind: "monthly", usedPercent: 20, resetsAt: "2027-01-01T00:00:00Z" },
+          ],
+        },
+      },
+    },
+  });
+  try {
+    const res = await go.refresh("?mode=automatic", "acp-opencode");
+    assert.equal(res.accounts.length, 2);
+    const shared = res.accounts.find((a) => a.machines.length === 2)!;
+    const anon = res.accounts.find((a) => a.machines.length === 1)!;
+    assert.match(shared.account.email, /^OpenCode Go #[12]$/);
+    assert.match(anon.account.email, /^OpenCode Go #[12]$/);
+    assert.notEqual(shared.account.email, anon.account.email);
+    assert.equal(shared.account.plan, "Go Plus");
+    assert.equal(shared.limits?.length, 1);
+    assert.equal(shared.limits?.[0].name, "OpenCode Go");
+    assert.deepEqual(shared.limits?.[0].windows.map((w) => [w.label, w.remainingPercent]), [
+      ["5 ч", 90],
+      ["1 нед", 65],
+      ["1 мес", 45],
+    ]);
+
+    // Подписка сохраняется в Subscriptions по метке OpenCode Go #N
+    const saveSub = await go.app.request("/api/subscriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        providerId: "acp-opencode",
+        accountId: anon.accountId,
+        email: anon.account.email,
+        cycle: "monthly",
+        date: "2026-12-28",
+      }),
+    });
+    assert.equal(saveSub.status, 200);
+    const overview = await go.providers();
+    const row = overview.subscriptions.accounts.find((a) => a.accountId === anon.accountId);
+    assert.equal(row?.email, anon.account.email);
+    assert.equal(row?.activeUntil, "2026-12-28");
+  } finally {
+    go.dispose();
+  }
+});

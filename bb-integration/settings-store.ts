@@ -17,6 +17,7 @@ export const PROVIDERS: ReadonlyArray<{ id: ProviderId; name: string }> = [
   { id: "kimi", name: "Kimi Code" },
   { id: "agy", name: "Antigravity" },
   { id: "claude-code", name: "Claude Code" },
+  { id: "acp-opencode", name: "OpenCode Go" },
 ];
 
 type RefreshOverrides = Record<keyof RefreshPolicy, number | null>;

@@ -82,6 +82,7 @@
     "serverUnavailable": "Le serveur du tableau de bord est indisponible.",
     "dataUnavailable": "Les données sont indisponibles.",
     "noClaudeCodeQuotas": "Claude Code n’a renvoyé aucun quota via le SDK BB.",
+    "noOpenCodeGoQuotas": "OpenCode Go n’a renvoyé aucun quota via le SDK BB.",
     "codexMethodError": "Codex a renvoyé une erreur lors de l’appel à {method}."
   }
 }

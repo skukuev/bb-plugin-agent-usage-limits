@@ -67,3 +67,8 @@ test("карточка Claude Code ведёт на claude.ai и показыва
     Array.isArray(props.children) ? props.children.join("") : String(props.children ?? ""));
   assert.ok(alerts.some((text) => text.includes("laptop") && text.includes("Сессия истекла")));
 });
+
+test("карточка OpenCode Go ведёт на раздел подписок OpenCode Console", () => {
+  assertTitleLink({ id: "acp-opencode", name: "OpenCode Go", enabled: true },
+    "https://opencode.ai/console/subscriptions");
+});

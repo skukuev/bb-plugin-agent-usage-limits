@@ -82,6 +82,7 @@
     "serverUnavailable": "Сервер дашборда недоступен.",
     "dataUnavailable": "Данные недоступны.",
     "noClaudeCodeQuotas": "Claude Code не вернул квоты через BB SDK.",
+    "noOpenCodeGoQuotas": "OpenCode Go не вернул квоты через BB SDK.",
     "codexMethodError": "Codex вернул ошибку при вызове {method}."
   }
 }

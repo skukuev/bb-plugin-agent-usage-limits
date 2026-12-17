@@ -34,5 +34,6 @@
   "Данные недоступны.": "dataUnavailable",
   "The dashboard server is unavailable.": "serverUnavailable",
   "Data is unavailable.": "dataUnavailable",
-  "Claude Code не вернул квоты через BB SDK.": "noClaudeCodeQuotas"
+  "Claude Code не вернул квоты через BB SDK.": "noClaudeCodeQuotas",
+  "OpenCode Go не вернул квоты через BB SDK.": "noOpenCodeGoQuotas"
 }

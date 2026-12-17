@@ -82,6 +82,7 @@
     "serverUnavailable": "El servidor del panel no está disponible.",
     "dataUnavailable": "No hay datos disponibles.",
     "noClaudeCodeQuotas": "Claude Code no devolvió cuotas mediante el SDK de BB.",
+    "noOpenCodeGoQuotas": "OpenCode Go no devolvió cuotas mediante el SDK de BB.",
     "codexMethodError": "Codex devolvió un error al llamar a {method}."
   }
 }

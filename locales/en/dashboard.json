@@ -82,6 +82,7 @@
     "serverUnavailable": "The dashboard server is unavailable.",
     "dataUnavailable": "Data is unavailable.",
     "noClaudeCodeQuotas": "Claude Code did not return quotas through BB SDK.",
+    "noOpenCodeGoQuotas": "OpenCode Go did not return quotas through BB SDK.",
     "codexMethodError": "Codex returned an error while calling {method}."
   }
 }

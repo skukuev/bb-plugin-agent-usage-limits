@@ -82,6 +82,7 @@
     "serverUnavailable": "ダッシュボードのサーバーを利用できません。",
     "dataUnavailable": "データを利用できません。",
     "noClaudeCodeQuotas": "Claude Code が BB SDK 経由で使用枠を返しませんでした。",
+    "noOpenCodeGoQuotas": "OpenCode Go が BB SDK 経由で使用枠を返しませんでした。",
     "codexMethodError": "Codex で {method} の呼び出し中にエラーが発生しました。"
   }
 }

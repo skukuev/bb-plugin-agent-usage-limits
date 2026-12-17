@@ -82,6 +82,7 @@
     "serverUnavailable": "仪表板服务器不可用。",
     "dataUnavailable": "数据不可用。",
     "noClaudeCodeQuotas": "Claude Code 未通过 BB SDK 返回额度。",
+    "noOpenCodeGoQuotas": "OpenCode Go 未通过 BB SDK 返回额度。",
     "codexMethodError": "Codex 调用 {method} 时返回错误。"
   }
 }

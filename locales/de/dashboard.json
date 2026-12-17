@@ -82,6 +82,7 @@
     "serverUnavailable": "Der Dashboard-Server ist nicht verfügbar.",
     "dataUnavailable": "Es sind keine Daten verfügbar.",
     "noClaudeCodeQuotas": "Claude Code hat keine Kontingente über das BB SDK zurückgegeben.",
+    "noOpenCodeGoQuotas": "OpenCode Go hat keine Kontingente über das BB SDK zurückgegeben.",
     "codexMethodError": "Codex hat beim Aufruf von {method} einen Fehler zurückgegeben."
   }
 }

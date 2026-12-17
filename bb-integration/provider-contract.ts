@@ -3,9 +3,9 @@ import { z } from "zod";
 
 export const hostProviderId = z.enum(["codex", "kimi", "agy"]);
 export type HostProviderId = z.output<typeof hostProviderId>;
-export const sdkProviderId = z.enum(["claude-code"]);
+export const sdkProviderId = z.enum(["claude-code", "acp-opencode"]);
 export type SdkProviderId = z.output<typeof sdkProviderId>;
-export const providerId = z.enum(["codex", "kimi", "agy", "claude-code"]);
+export const providerId = z.enum(["codex", "kimi", "agy", "claude-code", "acp-opencode"]);
 export type ProviderId = z.output<typeof providerId>;
 
 const email = z.string().min(1);

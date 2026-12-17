@@ -169,6 +169,8 @@ function usageUrl(provider: Provider) {
       return "https://gemini.google.com/usage?pli=1";
     case "claude-code":
       return "https://claude.ai/settings/usage";
+    case "acp-opencode":
+      return "https://opencode.ai/console/subscriptions";
   }
 }
 
